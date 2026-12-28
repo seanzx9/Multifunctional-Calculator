@@ -1,6 +1,5 @@
 # Multifunctional Calculator
 Native Android calculator app featuring 5 main functions.
-
 - Scientific calculator
 - Tips calculator
 - Price change calculator 
