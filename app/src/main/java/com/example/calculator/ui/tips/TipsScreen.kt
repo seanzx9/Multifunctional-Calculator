@@ -1,0 +1,949 @@
+package com.example.calculator.ui.tips
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.calculator.R
+import com.example.calculator.domain.tips.TipDomainCalculator.ChargeValueType
+import com.example.calculator.ui.common.PlatformFeedback
+import com.example.calculator.ui.common.SubtleClearIconButton
+import com.example.calculator.ui.common.rememberFormattedNumberFieldState
+import com.example.calculator.ui.theme.CalculatorTheme
+
+@Composable
+fun TipsRoute(
+    viewModel: TipsViewModel,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val defaultTaxLabel = stringResource(R.string.charge_tax)
+    val defaultSurchargeLabel = stringResource(R.string.charge_surcharge)
+    val defaultFeeLabel = stringResource(R.string.charge_fee)
+
+    TipsScreen(
+        state = state,
+        onModeChanged = { mode ->
+            PlatformFeedback.tap(context)
+            viewModel.onModeChanged(mode)
+        },
+        onBillChanged = viewModel::onBillChanged,
+        onTipPercentChanged = viewModel::onTipPercentChanged,
+        onIncrementTip = {
+            PlatformFeedback.tap(context)
+            viewModel.onIncrementTip()
+        },
+        onDecrementTip = {
+            PlatformFeedback.tap(context)
+            viewModel.onDecrementTip()
+        },
+        onSplitChanged = viewModel::onSplitChanged,
+        onIncrementSplit = {
+            PlatformFeedback.tap(context)
+            viewModel.onIncrementSplit()
+        },
+        onDecrementSplit = {
+            PlatformFeedback.tap(context)
+            viewModel.onDecrementSplit()
+        },
+        onAddCharge = {
+            PlatformFeedback.tap(context)
+            val label = when (state.charges.size) {
+                0 -> defaultTaxLabel
+                1 -> defaultSurchargeLabel
+                else -> defaultFeeLabel
+            }
+            viewModel.onAddCharge(label)
+        },
+        onRemoveCharge = { id ->
+            PlatformFeedback.tap(context)
+            viewModel.onRemoveCharge(id)
+        },
+        onChargeLabelChanged = viewModel::onChargeLabelChanged,
+        onChargeTypeChanged = { id, type ->
+            PlatformFeedback.tap(context)
+            viewModel.onChargeTypeChanged(id, type)
+        },
+        onChargeValueChanged = viewModel::onChargeValueChanged,
+        onIncludeChargesInTipChanged = { include ->
+            PlatformFeedback.tap(context)
+            viewModel.onIncludeChargesInTipChanged(include)
+        },
+        onReset = {
+            PlatformFeedback.action(context)
+            viewModel.onReset(defaultTaxLabel)
+        },
+        onCopyValue = { label, value ->
+            PlatformFeedback.copyToClipboard(context, label, value)
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun TipsScreen(
+    state: TipsUiState,
+    onModeChanged: (TipMode) -> Unit,
+    onBillChanged: (String) -> Unit,
+    onTipPercentChanged: (String) -> Unit,
+    onIncrementTip: () -> Unit,
+    onDecrementTip: () -> Unit,
+    onSplitChanged: (String) -> Unit,
+    onIncrementSplit: () -> Unit,
+    onDecrementSplit: () -> Unit,
+    onAddCharge: () -> Unit,
+    onRemoveCharge: (Long) -> Unit,
+    onChargeLabelChanged: (Long, String) -> Unit,
+    onChargeTypeChanged: (Long, ChargeValueType) -> Unit,
+    onChargeValueChanged: (Long, String) -> Unit,
+    onIncludeChargesInTipChanged: (Boolean) -> Unit,
+    onReset: () -> Unit,
+    onCopyValue: (label: String, value: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val totalLabel = stringResource(R.string.total)
+    val tipLabel = stringResource(R.string.tip)
+    val chargesTotalLabel = stringResource(R.string.charges_total)
+    val chargesShortLabel = stringResource(R.string.charges_short)
+    val grandTotalLabel = stringResource(R.string.grand_total)
+    val grandShortLabel = stringResource(R.string.grand_short)
+    val copyLabel = stringResource(R.string.a11y_copy_value)
+    val clearValueLabel = stringResource(R.string.a11y_clear_value)
+    val modes = listOf(
+        TipMode.SIMPLE to stringResource(R.string.tip_mode_simple),
+        TipMode.ADVANCED to stringResource(R.string.tip_mode_advanced)
+    )
+
+    val billFieldState = rememberFormattedNumberFieldState(state.billText)
+    val tipPercentFieldState = rememberFormattedNumberFieldState(state.tipPercentText)
+    val splitFieldState = rememberFormattedNumberFieldState(state.splitText)
+    val isAdvanced = state.mode == TipMode.ADVANCED
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+        ) {
+            modes.forEachIndexed { index, pair ->
+                val mode = pair.first
+                val label = pair.second
+                SegmentedButton(
+                    selected = state.mode == mode,
+                    onClick = { onModeChanged(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size)
+                ) {
+                    Text(label)
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ResultMetricRow(
+                    label = totalLabel,
+                    value = state.totalPerPersonText,
+                    highlight = true,
+                    copyActionLabel = copyLabel,
+                    onCopy = { onCopyValue(totalLabel, state.totalPerPersonText) }
+                )
+                HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
+                ResultMetricRow(
+                    label = tipLabel,
+                    value = state.tipPerPersonText,
+                    highlight = false,
+                    copyActionLabel = copyLabel,
+                    onCopy = { onCopyValue(tipLabel, state.tipPerPersonText) }
+                )
+                if (isAdvanced) {
+                    HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CompactSummaryChip(
+                            label = chargesShortLabel,
+                            value = state.chargesTotalText,
+                            copyActionLabel = copyLabel,
+                            onCopy = { onCopyValue(chargesTotalLabel, state.chargesTotalText) }
+                        )
+                        if (state.splitCount > 1) {
+                            CompactSummaryChip(
+                                label = grandShortLabel,
+                                value = state.grandTotalText,
+                                copyActionLabel = copyLabel,
+                                onCopy = { onCopyValue(grandTotalLabel, state.grandTotalText) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isAdvanced) 14.dp else 16.dp)
+        ) {
+            val billFieldLabel = if (isAdvanced) {
+                stringResource(R.string.subtotal)
+            } else {
+                stringResource(R.string.bill)
+            }
+            val lockBillCursor = state.billCents == 0L
+            OutlinedTextField(
+                value = billFieldState.valueFor(state.billText, lockCursorToEnd = lockBillCursor),
+                onValueChange = { updated ->
+                    billFieldState.onValueChange(
+                        currentText = state.billText,
+                        updated = updated,
+                        lockCursorToEnd = lockBillCursor
+                    )?.let(onBillChanged)
+                },
+                label = { Text(billFieldLabel) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                textStyle = MaterialTheme.typography.headlineSmall.copy(
+                    textAlign = TextAlign.End,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                trailingIcon = if (state.billCents != 0L) {
+                    {
+                        SubtleClearIconButton(
+                            onClick = {
+                                PlatformFeedback.tap(context)
+                                onBillChanged("")
+                            },
+                            contentDescription = clearValueLabel
+                        )
+                    }
+                } else {
+                    null
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (isAdvanced) {
+                TaxAndChargesCard(
+                    charges = state.charges,
+                    canAddCharge = state.canAddCharge,
+                    includeChargesInTip = state.includeChargesInTip,
+                    clearValueLabel = clearValueLabel,
+                    onAddCharge = onAddCharge,
+                    onRemoveCharge = onRemoveCharge,
+                    onChargeLabelChanged = onChargeLabelChanged,
+                    onChargeTypeChanged = onChargeTypeChanged,
+                    onChargeValueChanged = onChargeValueChanged,
+                    onIncludeChargesInTipChanged = onIncludeChargesInTipChanged,
+                    onClearTap = { PlatformFeedback.tap(context) },
+                    onDone = { focusManager.clearFocus() }
+                )
+            }
+
+            val lockTipCursor = state.tipPercent == 0
+            StepperFieldRow(
+                label = stringResource(R.string.tip_percent),
+                value = tipPercentFieldState.valueFor(
+                    text = state.tipPercentText,
+                    lockCursorToEnd = lockTipCursor
+                ),
+                onValueChange = { updated ->
+                    tipPercentFieldState.onValueChange(
+                        currentText = state.tipPercentText,
+                        updated = updated,
+                        lockCursorToEnd = lockTipCursor
+                    )?.let(onTipPercentChanged)
+                },
+                showClear = state.tipPercent != 0,
+                clearDescription = clearValueLabel,
+                onClear = {
+                    PlatformFeedback.tap(context)
+                    onTipPercentChanged("")
+                },
+                onDecrement = onDecrementTip,
+                onIncrement = onIncrementTip,
+                decrementDescription = stringResource(R.string.decrease_tip),
+                incrementDescription = stringResource(R.string.increase_tip),
+                onDone = { focusManager.clearFocus() }
+            )
+
+            StepperFieldRow(
+                label = stringResource(R.string.split),
+                value = splitFieldState.valueFor(state.splitText),
+                onValueChange = { updated ->
+                    splitFieldState.onValueChange(state.splitText, updated)?.let(onSplitChanged)
+                },
+                showClear = state.splitCount > 1,
+                clearDescription = clearValueLabel,
+                onClear = {
+                    PlatformFeedback.tap(context)
+                    onSplitChanged("")
+                },
+                onDecrement = onDecrementSplit,
+                onIncrement = onIncrementSplit,
+                decrementDescription = stringResource(R.string.decrease_split),
+                incrementDescription = stringResource(R.string.increase_split),
+                onDone = { focusManager.clearFocus() }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Button(
+            onClick = {
+                focusManager.clearFocus()
+                onReset()
+            },
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = CalculatorTheme.colors.clearText
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .heightIn(min = 52.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.reset),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun TaxAndChargesCard(
+    charges: List<ExtraChargeUi>,
+    canAddCharge: Boolean,
+    includeChargesInTip: Boolean,
+    clearValueLabel: String,
+    onAddCharge: () -> Unit,
+    onRemoveCharge: (Long) -> Unit,
+    onChargeLabelChanged: (Long, String) -> Unit,
+    onChargeTypeChanged: (Long, ChargeValueType) -> Unit,
+    onChargeValueChanged: (Long, String) -> Unit,
+    onIncludeChargesInTipChanged: (Boolean) -> Unit,
+    onClearTap: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .padding(start = 16.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.tax_and_charges),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (canAddCharge) {
+                    TextButton(onClick = onAddCharge) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.add_charge_short))
+                    }
+                }
+            }
+
+            HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
+
+            if (charges.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.no_extra_charges),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                )
+            } else {
+                charges.forEachIndexed { index, charge ->
+                    key(charge.id) {
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                color = CalculatorTheme.colors.subtleDivider
+                            )
+                        }
+                        ExtraChargeRow(
+                            charge = charge,
+                            clearValueLabel = clearValueLabel,
+                            onLabelChanged = { onChargeLabelChanged(charge.id, it) },
+                            onTypeChanged = { onChargeTypeChanged(charge.id, it) },
+                            onValueChanged = { onChargeValueChanged(charge.id, it) },
+                            onClearValue = {
+                                onClearTap()
+                                onChargeValueChanged(charge.id, "")
+                            },
+                            onRemove = { onRemoveCharge(charge.id) },
+                            onDone = onDone
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = includeChargesInTip,
+                        role = Role.Switch,
+                        onValueChange = onIncludeChargesInTipChanged
+                    )
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.include_charges_in_tip),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
+                )
+                Switch(
+                    checked = includeChargesInTip,
+                    onCheckedChange = null
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtraChargeRow(
+    charge: ExtraChargeUi,
+    clearValueLabel: String,
+    onLabelChanged: (String) -> Unit,
+    onTypeChanged: (ChargeValueType) -> Unit,
+    onValueChanged: (String) -> Unit,
+    onClearValue: () -> Unit,
+    onRemove: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val removeLabel = stringResource(R.string.a11y_remove_charge)
+    val amountDesc = stringResource(R.string.a11y_charge_type_amount)
+    val percentDesc = stringResource(R.string.a11y_charge_type_percent)
+    val isAmount = charge.valueType == ChargeValueType.AMOUNT
+    val currentTypeLabel = if (isAmount) amountDesc else percentDesc
+    val toggleDesc = stringResource(R.string.a11y_toggle_charge_type, currentTypeLabel)
+    val amountFieldState = rememberFormattedNumberFieldState(charge.amountText)
+    val showClear = if (isAmount) charge.amountCents != 0L else charge.percentText.isNotEmpty()
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        BasicTextField(
+            value = charge.label,
+            onValueChange = onLabelChanged,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = textColor,
+                fontWeight = FontWeight.Medium
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            decorationBox = { innerTextField ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (charge.label.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.charge_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = mutedColor
+                        )
+                    }
+                    innerTextField()
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
+
+        Box(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .widthIn(min = 52.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable {
+                    onTypeChanged(
+                        if (isAmount) ChargeValueType.PERCENT else ChargeValueType.AMOUNT
+                    )
+                }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = toggleDesc
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.heightIn(min = 36.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "$",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isAmount) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isAmount) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            mutedColor.copy(alpha = 0.6f)
+                        }
+                    )
+                    Text(
+                        text = "%",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (!isAmount) FontWeight.Bold else FontWeight.Normal,
+                        color = if (!isAmount) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            mutedColor.copy(alpha = 0.6f)
+                        }
+                    )
+                }
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier
+                .weight(1.15f)
+                .heightIn(min = 40.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = if (showClear) 2.dp else 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isAmount) {
+                    val lockAmountCursor = charge.amountCents == 0L
+                    BasicTextField(
+                        value = amountFieldState.valueFor(
+                            text = charge.amountText,
+                            lockCursorToEnd = lockAmountCursor
+                        ),
+                        onValueChange = { updated ->
+                            amountFieldState.onValueChange(
+                                currentText = charge.amountText,
+                                updated = updated,
+                                lockCursorToEnd = lockAmountCursor
+                            )?.let(onValueChanged)
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = textColor,
+                            textAlign = TextAlign.End,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { onDone() }),
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    BasicTextField(
+                        value = charge.percentText,
+                        onValueChange = onValueChanged,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = textColor,
+                            textAlign = TextAlign.End,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { onDone() }),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                if (charge.percentText.isEmpty()) {
+                                    Text(
+                                        text = "0",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = mutedColor
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "%",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = mutedColor,
+                        modifier = Modifier.padding(start = 2.dp)
+                    )
+                }
+                if (showClear) {
+                    SubtleClearIconButton(
+                        onClick = onClearValue,
+                        contentDescription = clearValueLabel,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            }
+        }
+
+        IconButton(
+            onClick = onRemove,
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = removeLabel,
+                tint = mutedColor.copy(alpha = 0.72f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultMetricRow(
+    label: String,
+    value: String,
+    highlight: Boolean,
+    copyActionLabel: String,
+    onCopy: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .combinedClickable(
+                onClick = onCopy,
+                onClickLabel = copyActionLabel,
+                onLongClick = onCopy,
+                onLongClickLabel = copyActionLabel
+            )
+            .semantics(mergeDescendants = true) {
+                liveRegion = LiveRegionMode.Polite
+            }
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = if (highlight) {
+                MaterialTheme.typography.headlineLarge
+            } else {
+                MaterialTheme.typography.headlineMedium
+            },
+            fontWeight = FontWeight.Bold,
+            color = if (highlight) {
+                CalculatorTheme.colors.gainGreen
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+        )
+    }
+}
+
+@Composable
+private fun CompactSummaryChip(
+    label: String,
+    value: String,
+    copyActionLabel: String,
+    onCopy: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .combinedClickable(
+                onClick = onCopy,
+                onClickLabel = copyActionLabel,
+                onLongClick = onCopy,
+                onLongClickLabel = copyActionLabel
+            )
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun StepperFieldRow(
+    label: String,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    showClear: Boolean,
+    clearDescription: String,
+    onClear: () -> Unit,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+    decrementDescription: String,
+    incrementDescription: String,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            FilledTonalIconButton(
+                onClick = onDecrement,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = decrementDescription
+                )
+            }
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                textStyle = MaterialTheme.typography.titleLarge.copy(
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                trailingIcon = if (showClear) {
+                    {
+                        SubtleClearIconButton(
+                            onClick = onClear,
+                            contentDescription = clearDescription
+                        )
+                    }
+                } else {
+                    null
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { onDone() }),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = label }
+            )
+            FilledTonalIconButton(
+                onClick = onIncrement,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = incrementDescription
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Tip Calculator Light")
+@Composable
+private fun TipsScreenLightPreview() {
+    CalculatorTheme(darkTheme = false) {
+        TipsScreen(
+            state = TipsUiState(
+                mode = TipMode.ADVANCED,
+                billCents = 10_000L,
+                billText = "$100.00",
+                tipPercent = 15,
+                tipPercentText = "15%",
+                splitCount = 2,
+                splitText = "2",
+                charges = listOf(
+                    ExtraChargeUi(
+                        id = 1L,
+                        label = "Tax",
+                        valueType = ChargeValueType.PERCENT,
+                        percentText = "8.5"
+                    ),
+                    ExtraChargeUi(
+                        id = 2L,
+                        label = "Surcharge",
+                        valueType = ChargeValueType.AMOUNT,
+                        amountCents = 300L,
+                        amountText = "$3.00"
+                    )
+                ),
+                chargesTotalText = "$11.50",
+                grandTotalText = "$126.50",
+                totalPerPersonText = "$63.25",
+                tipPerPersonText = "$7.50"
+            ),
+            onModeChanged = {},
+            onBillChanged = {},
+            onTipPercentChanged = {},
+            onIncrementTip = {},
+            onDecrementTip = {},
+            onSplitChanged = {},
+            onIncrementSplit = {},
+            onDecrementSplit = {},
+            onAddCharge = {},
+            onRemoveCharge = {},
+            onChargeLabelChanged = { _, _ -> },
+            onChargeTypeChanged = { _, _ -> },
+            onChargeValueChanged = { _, _ -> },
+            onIncludeChargesInTipChanged = {},
+            onReset = {},
+            onCopyValue = { _, _ -> }
+        )
+    }
+}

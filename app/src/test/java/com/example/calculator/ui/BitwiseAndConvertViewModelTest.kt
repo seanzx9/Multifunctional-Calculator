@@ -1,0 +1,108 @@
+package com.example.calculator.ui
+
+import androidx.lifecycle.SavedStateHandle
+import com.example.calculator.MainDispatcherRule
+import com.example.calculator.data.CurrencyRatesRepository
+import com.example.calculator.data.CurrencyRatesState
+import com.example.calculator.domain.bitwise.BitwiseDomainCalculator.NumberBase
+import com.example.calculator.domain.bitwise.BitwiseDomainCalculator.Operation
+import com.example.calculator.domain.convert.UnitDomainConverter.Category
+import com.example.calculator.ui.bitwise.BitwiseViewModel
+import com.example.calculator.ui.convert.ConvertViewModel
+import com.example.calculator.ui.convert.CurrencyStatus
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.math.BigDecimal
+import java.util.Locale
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BitwiseAndConvertViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun bitwiseViewModel_convertsComputesAndHandlesErrors() {
+        val vm = BitwiseViewModel(SavedStateHandle()) { Locale.US }
+        assertFalse(vm.uiState.value.isSecondInputEnabled)
+
+        vm.onInput1Changed("42")
+        assertEquals("42", vm.uiState.value.decimalResult)
+        assertEquals("0010 1010", vm.uiState.value.binaryResult)
+        assertEquals("2A", vm.uiState.value.hexResult)
+
+        vm.onOperationChanged(Operation.ADD)
+        assertTrue(vm.uiState.value.isSecondInputEnabled)
+        vm.onInput2Changed("8")
+        assertEquals("50", vm.uiState.value.decimalResult)
+
+        vm.onOperationChanged(Operation.CONVERT)
+        vm.onBase1Changed(NumberBase.HEX)
+        vm.onInput1Changed("05")
+        vm.onTwosComplementChanged(true)
+        assertEquals(NumberBase.HEX, vm.uiState.value.base1)
+        assertEquals("5", vm.uiState.value.decimalResult)
+    }
+
+    @Test
+    fun convertViewModel_defaultTemperatureTransientMinusAndReactiveCurrencyRates() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeRepo = FakeCurrencyRatesRepository()
+            val vm = ConvertViewModel(fakeRepo, SavedStateHandle())
+            advanceUntilIdle()
+
+            assertEquals(Category.TEMPERATURE, vm.uiState.value.category)
+            assertEquals("70", vm.uiState.value.input1)
+            assertEquals("21.11", vm.uiState.value.input2)
+
+            vm.onInput1Changed("-")
+            assertEquals("-", vm.uiState.value.input1)
+            assertEquals("", vm.uiState.value.input2)
+
+            vm.onInput1Changed("-40")
+            assertEquals("-40", vm.uiState.value.input2)
+
+            vm.onCategorySelected(Category.CURRENCY)
+            assertEquals(CurrencyStatus.LOADING, vm.uiState.value.currencyStatus)
+            assertEquals("", vm.uiState.value.input2)
+
+            fakeRepo.emitRates(mapOf("USD" to BigDecimal("1.08")))
+            advanceUntilIdle()
+
+            assertEquals(CurrencyStatus.LIVE, vm.uiState.value.currencyStatus)
+            assertEquals("0.93", vm.uiState.value.input2)
+        }
+
+    @Test
+    fun convertViewModel_usesLocaleCurrencyDefaultAndWholeNumberTimeDefault() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeRepo = FakeCurrencyRatesRepository()
+            val vm = ConvertViewModel(fakeRepo, SavedStateHandle()) { Locale.UK }
+            advanceUntilIdle()
+
+            vm.onCategorySelected(Category.TIME)
+            assertEquals("60", vm.uiState.value.input1)
+            assertEquals("1", vm.uiState.value.input2)
+
+            vm.onCategorySelected(Category.CURRENCY)
+            assertEquals("GBP", vm.uiState.value.fromUnit.currencyCode)
+            assertEquals("USD", vm.uiState.value.toUnit.currencyCode)
+        }
+
+    private class FakeCurrencyRatesRepository : CurrencyRatesRepository {
+        private val _state = MutableStateFlow<CurrencyRatesState>(CurrencyRatesState.Loading)
+        override val state: StateFlow<CurrencyRatesState> = _state
+        override suspend fun loadCachedAndRefresh() = Unit
+        override suspend fun refresh() = Unit
+        fun emitRates(rates: Map<String, BigDecimal>) {
+            _state.value = CurrencyRatesState.Ready(rates, isFromCache = false)
+        }
+    }
+}

@@ -1,0 +1,126 @@
+package com.example.calculator.data
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
+
+data class HistoryEntry(
+    val id: Long,
+    val expression: String,
+    val answer: String
+)
+
+interface HistoryRepository {
+    val history: StateFlow<List<HistoryEntry>>
+    suspend fun load()
+    suspend fun add(expression: String, answer: String)
+    suspend fun clear()
+}
+
+/**
+ * File-backed history store preserving the legacy "expression=answer" format in `history.txt`.
+ */
+class FileHistoryRepository(
+    private val historyFile: File,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val maxEntries: Int = 50,
+    private val onIoError: (String, IOException) -> Unit = { _, _ -> }
+) : HistoryRepository {
+
+    private val mutex = Mutex()
+    private val idGenerator = AtomicLong(1L)
+    private val _history = MutableStateFlow<List<HistoryEntry>>(emptyList())
+    override val history: StateFlow<List<HistoryEntry>> = _history.asStateFlow()
+
+    override suspend fun load() {
+        val loaded = withContext(ioDispatcher) {
+            mutex.withLock {
+                readEntriesFromDisk()
+            }
+        }
+        _history.value = loaded
+    }
+
+    override suspend fun add(expression: String, answer: String) {
+        val cleanExpr = expression.replace("\n", "").replace("\r", "").trim()
+        val cleanAns = answer.replace("\n", "").replace("\r", "").trim()
+        if (cleanExpr.isEmpty() || cleanAns.isEmpty()) return
+
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                val entry = HistoryEntry(
+                    id = idGenerator.getAndIncrement(),
+                    expression = cleanExpr,
+                    answer = cleanAns
+                )
+                val updated = (listOf(entry) + _history.value).take(maxEntries)
+                writeEntriesToDisk(updated)
+                _history.value = updated
+            }
+        }
+    }
+
+    override suspend fun clear() {
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                writeEntriesToDisk(emptyList())
+                _history.value = emptyList()
+            }
+        }
+    }
+
+    private fun readEntriesFromDisk(): List<HistoryEntry> {
+        if (!historyFile.exists()) return emptyList()
+        return try {
+            historyFile.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.mapNotNull { line ->
+                    val eqIndex = line.lastIndexOf('=')
+                    if (eqIndex <= 0 || eqIndex >= line.lastIndex) {
+                        null
+                    } else {
+                        val expr = line.substring(0, eqIndex).trim()
+                        val ans = line.substring(eqIndex + 1).trim()
+                        if (expr.isEmpty() || ans.isEmpty()) {
+                            null
+                        } else {
+                            HistoryEntry(
+                                id = idGenerator.getAndIncrement(),
+                                expression = expr,
+                                answer = ans
+                            )
+                        }
+                    }
+                }.take(maxEntries).toList()
+            }
+        } catch (e: IOException) {
+            onIoError("Failed to read calculation history", e)
+            emptyList()
+        }
+    }
+
+    private fun writeEntriesToDisk(entries: List<HistoryEntry>) {
+        try {
+            historyFile.parentFile?.mkdirs()
+            val tmpFile = File(historyFile.parentFile, "${historyFile.name}.tmp")
+            tmpFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+                for (entry in entries) {
+                    writer.write("${entry.expression}=${entry.answer}\n")
+                }
+            }
+            if (!tmpFile.renameTo(historyFile)) {
+                tmpFile.copyTo(historyFile, overwrite = true)
+                tmpFile.delete()
+            }
+        } catch (e: IOException) {
+            onIoError("Failed to save calculation history", e)
+        }
+    }
+}
