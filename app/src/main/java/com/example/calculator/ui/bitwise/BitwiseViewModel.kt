@@ -23,7 +23,8 @@ data class BitwiseUiState(
     val decimalResult: String = "",
     val binaryResult: String = "",
     val hexResult: String = "",
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val errorMessage: String? = null
 ) {
     val isSecondInputEnabled: Boolean
         get() = operation.requiresSecondOperand
@@ -37,10 +38,16 @@ class BitwiseViewModel(
     private val _uiState = MutableStateFlow(
         buildState(
             input1 = savedStateHandle.get<String>(KEY_INPUT1).orEmpty(),
-            base1 = NumberBase.valueOf(savedStateHandle.get<String>(KEY_BASE1) ?: NumberBase.DEC.name),
+            base1 = NumberBase.entries.firstOrNull {
+                it.name == savedStateHandle.get<String>(KEY_BASE1)
+            } ?: NumberBase.DEC,
             input2 = savedStateHandle.get<String>(KEY_INPUT2).orEmpty(),
-            base2 = NumberBase.valueOf(savedStateHandle.get<String>(KEY_BASE2) ?: NumberBase.DEC.name),
-            operation = Operation.valueOf(savedStateHandle.get<String>(KEY_OP) ?: Operation.CONVERT.name),
+            base2 = NumberBase.entries.firstOrNull {
+                it.name == savedStateHandle.get<String>(KEY_BASE2)
+            } ?: NumberBase.DEC,
+            operation = Operation.entries.firstOrNull {
+                it.name == savedStateHandle.get<String>(KEY_OP)
+            } ?: Operation.CONVERT,
             twosComplement = savedStateHandle.get<Boolean>(KEY_TWOS_COMP) ?: false
         )
     )
@@ -120,7 +127,8 @@ class BitwiseViewModel(
                 base2 = base2,
                 operation = operation,
                 twosComplement = twosComplement,
-                isError = true
+                isError = true,
+                errorMessage = eval.message
             )
         }
     }

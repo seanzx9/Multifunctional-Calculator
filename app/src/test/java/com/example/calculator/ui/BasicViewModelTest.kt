@@ -108,6 +108,28 @@ class BasicViewModelTest {
             assertEquals("401", vm.uiState.value.expression)
         }
 
+    @Test
+    fun basicViewModel_cancelsPendingEqualsOnClearOrEdit() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeHistory = FakeHistoryRepository()
+            val vm = BasicViewModel(
+                historyRepository = fakeHistory,
+                savedStateHandle = SavedStateHandle(),
+                computationDispatcher = mainDispatcherRule.dispatcher
+            )
+
+            vm.onTokenPressed("6", TokenType.DIGIT)
+            vm.onTokenPressed("×", TokenType.OPERATOR)
+            vm.onTokenPressed("7", TokenType.DIGIT)
+            vm.onEqualsPressed()
+            vm.onClearPressed()
+            advanceUntilIdle()
+
+            assertEquals("", vm.uiState.value.expression)
+            assertFalse(vm.uiState.value.isSolved)
+            assertTrue(vm.uiState.value.history.isEmpty())
+        }
+
     private class FakeHistoryRepository : HistoryRepository {
         private var nextId = 1L
         private val _history = MutableStateFlow<List<HistoryEntry>>(emptyList())

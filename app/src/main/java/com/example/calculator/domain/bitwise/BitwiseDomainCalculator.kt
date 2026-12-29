@@ -138,8 +138,14 @@ object BitwiseDomainCalculator {
                 Operation.AND -> v0 and v1
                 Operation.OR -> v0 or v1
                 Operation.XOR -> v0 xor v1
-                Operation.LEFT_SHIFT -> v0 shl v1.toInt()
-                Operation.RIGHT_SHIFT -> if (twosComplement) v0 shr v1.toInt() else v0 ushr v1.toInt()
+                Operation.LEFT_SHIFT -> {
+                    requireShiftAmount(v1)
+                    v0 shl v1.toInt()
+                }
+                Operation.RIGHT_SHIFT -> {
+                    requireShiftAmount(v1)
+                    if (twosComplement) v0 shr v1.toInt() else v0 ushr v1.toInt()
+                }
             }
 
             val nf = NumberFormat.getInstance(locale)
@@ -148,8 +154,8 @@ object BitwiseDomainCalculator {
             } else {
                 formatUnsignedDecimal(res, nf)
             }
-            val binary = formatSignedBinary(res, twosComplement = true)
-            val hex = formatSignedHex(res, twosComplement = true)
+            val binary = formatSignedBinary(res, twosComplement)
+            val hex = formatSignedHex(res, twosComplement)
 
             EvalResult.Success(
                 decimal = decimal,
@@ -198,7 +204,13 @@ object BitwiseDomainCalculator {
 
     private fun parseOperand(cleaned: String, base: NumberBase, twosComplement: Boolean): Long =
         when (base) {
-            NumberBase.DEC -> cleaned.toLong()
+            NumberBase.DEC -> {
+                val value = cleaned.toLong()
+                require(twosComplement || value >= 0) {
+                    "Negative value requires Two's Complement"
+                }
+                value
+            }
             NumberBase.BIN -> {
                 validateBinary(cleaned)
                 val unsignedBits = java.lang.Long.parseUnsignedLong(cleaned, 2)
@@ -255,6 +267,12 @@ object BitwiseDomainCalculator {
         } else {
             val big = java.math.BigInteger(java.lang.Long.toUnsignedString(unsignedBits))
             nf.format(big)
+        }
+    }
+
+    private fun requireShiftAmount(shift: Long) {
+        require(shift in 0L..63L) {
+            "Shift amount must be between 0 and 63"
         }
     }
 

@@ -52,6 +52,32 @@ class BitwiseAndConvertViewModelTest {
     }
 
     @Test
+    fun bitwiseViewModel_safelyRestoresInvalidSavedEnumsAndSurfacesErrorMessage() {
+        val handle = SavedStateHandle(
+            mapOf(
+                "bitwise_base1" to "OCTAL_REMOVED",
+                "bitwise_base2" to "INVALID",
+                "bitwise_op" to "UNKNOWN_OP"
+            )
+        )
+        val vm = BitwiseViewModel(handle) { Locale.US }
+        assertEquals(NumberBase.DEC, vm.uiState.value.base1)
+        assertEquals(NumberBase.DEC, vm.uiState.value.base2)
+        assertEquals(Operation.CONVERT, vm.uiState.value.operation)
+
+        vm.onOperationChanged(Operation.DIV)
+        vm.onInput1Changed("10")
+        vm.onInput2Changed("0")
+        assertTrue(vm.uiState.value.isError)
+        assertEquals("Division by zero", vm.uiState.value.errorMessage)
+
+        vm.onInput2Changed("2")
+        assertFalse(vm.uiState.value.isError)
+        assertEquals(null, vm.uiState.value.errorMessage)
+        assertEquals("5", vm.uiState.value.decimalResult)
+    }
+
+    @Test
     fun convertViewModel_defaultTemperatureTransientMinusAndReactiveCurrencyRates() =
         runTest(mainDispatcherRule.dispatcher) {
             val fakeRepo = FakeCurrencyRatesRepository()

@@ -41,12 +41,11 @@ class FileHistoryRepository(
     override val history: StateFlow<List<HistoryEntry>> = _history.asStateFlow()
 
     override suspend fun load() {
-        val loaded = withContext(ioDispatcher) {
+        withContext(ioDispatcher) {
             mutex.withLock {
-                readEntriesFromDisk()
+                _history.value = readEntriesFromDisk()
             }
         }
-        _history.value = loaded
     }
 
     override suspend fun add(expression: String, answer: String) {
@@ -107,9 +106,9 @@ class FileHistoryRepository(
     }
 
     private fun writeEntriesToDisk(entries: List<HistoryEntry>) {
+        val tmpFile = File(historyFile.parentFile, "${historyFile.name}.tmp")
         try {
             historyFile.parentFile?.mkdirs()
-            val tmpFile = File(historyFile.parentFile, "${historyFile.name}.tmp")
             tmpFile.bufferedWriter(Charsets.UTF_8).use { writer ->
                 for (entry in entries) {
                     writer.write("${entry.expression}=${entry.answer}\n")
@@ -120,6 +119,7 @@ class FileHistoryRepository(
                 tmpFile.delete()
             }
         } catch (e: IOException) {
+            tmpFile.delete()
             onIoError("Failed to save calculation history", e)
         }
     }

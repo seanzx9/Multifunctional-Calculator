@@ -73,12 +73,9 @@ class FormattedNumberFieldState internal constructor(initialText: String) {
         }
         val safeStart = resolvedSelection.start.coerceIn(0, text.length)
         val safeEnd = resolvedSelection.end.coerceIn(0, text.length)
-        // Always include selectionTick in the return path so Compose tracks it.
-        return if (selectionTick >= 0) {
-            TextFieldValue(text = text, selection = TextRange(safeStart, safeEnd))
-        } else {
-            TextFieldValue(text = text, selection = TextRange(safeStart, safeEnd))
-        }
+        // Read selectionTick so Compose invalidates when only selection changes.
+        selectionTick
+        return TextFieldValue(text = text, selection = TextRange(safeStart, safeEnd))
     }
 
     /**

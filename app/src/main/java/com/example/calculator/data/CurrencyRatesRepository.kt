@@ -54,6 +54,7 @@ class OkHttpEcbRatesFetcher(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
         .build(),
     private val url: String = ECB_DAILY_RATES_URL
 ) : EcbRatesFetcher {
@@ -67,14 +68,20 @@ class OkHttpEcbRatesFetcher(
             if (!response.isSuccessful) {
                 throw IOException("HTTP ${response.code} fetching ECB rates")
             }
-            return response.body?.string()
-                ?: throw IOException("Empty ECB response body")
+            val body = response.body
+            val source = body.source()
+            source.request(MAX_RESPONSE_BYTES + 1)
+            if (source.buffer.size > MAX_RESPONSE_BYTES) {
+                throw IOException("ECB response exceeded $MAX_RESPONSE_BYTES bytes")
+            }
+            return body.string()
         }
     }
 
     companion object {
         const val ECB_DAILY_RATES_URL =
             "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+        private const val MAX_RESPONSE_BYTES = 256L * 1024L
     }
 }
 
@@ -169,35 +176,46 @@ class EcbCurrencyRatesRepository(
     override val state: StateFlow<CurrencyRatesState> = _state.asStateFlow()
 
     override suspend fun loadCachedAndRefresh() {
-        val cached = withContext(ioDispatcher) { readCache() }
-        if (cached.isNotEmpty()) {
-            _state.value = CurrencyRatesState.Ready(cached, isFromCache = true)
+        withContext(ioDispatcher) {
+            mutex.withLock {
+                val current = _state.value
+                if (current is CurrencyRatesState.Loading) {
+                    val cached = readCache()
+                    if (cached.isNotEmpty()) {
+                        _state.value = CurrencyRatesState.Ready(cached, isFromCache = true)
+                    }
+                }
+                refreshLocked()
+            }
         }
-        refresh()
     }
 
     override suspend fun refresh() {
         withContext(ioDispatcher) {
             mutex.withLock {
-                val existingCache = _state.value.availableRates.ifEmpty { readCache() }
-                if (existingCache.isEmpty()) {
-                    _state.value = CurrencyRatesState.Loading
-                }
-                try {
-                    val xml = fetcher.fetchDailyXml()
-                    val parsed = EcbXmlParser.parse(xml)
-                    writeCache(parsed)
-                    _state.value = CurrencyRatesState.Ready(parsed, isFromCache = false)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    onFetchError("Failed to fetch or parse ECB currency rates", e)
-                    _state.value = CurrencyRatesState.Error(
-                        message = e.message ?: "Could not load currency rates",
-                        cachedRates = existingCache
-                    )
-                }
+                refreshLocked()
             }
+        }
+    }
+
+    private suspend fun refreshLocked() {
+        val existingCache = _state.value.availableRates.ifEmpty { readCache() }
+        if (existingCache.isEmpty()) {
+            _state.value = CurrencyRatesState.Loading
+        }
+        try {
+            val xml = fetcher.fetchDailyXml()
+            val parsed = EcbXmlParser.parse(xml)
+            writeCache(parsed)
+            _state.value = CurrencyRatesState.Ready(parsed, isFromCache = false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onFetchError("Failed to fetch or parse ECB currency rates", e)
+            _state.value = CurrencyRatesState.Error(
+                message = e.message ?: "Could not load currency rates",
+                cachedRates = existingCache
+            )
         }
     }
 
@@ -214,15 +232,16 @@ class EcbCurrencyRatesRepository(
     }
 
     private fun writeCache(rates: Map<String, BigDecimal>) {
+        val tmpFile = File(cacheFile.parentFile, "${cacheFile.name}.tmp")
         try {
             cacheFile.parentFile?.mkdirs()
-            val tmpFile = File(cacheFile.parentFile, "${cacheFile.name}.tmp")
             tmpFile.writeText(UnitDomainConverter.serializeRates(rates), Charsets.UTF_8)
             if (!tmpFile.renameTo(cacheFile)) {
                 tmpFile.copyTo(cacheFile, overwrite = true)
                 tmpFile.delete()
             }
         } catch (e: IOException) {
+            tmpFile.delete()
             onCacheError("Failed to save currency rates cache", e)
         }
     }

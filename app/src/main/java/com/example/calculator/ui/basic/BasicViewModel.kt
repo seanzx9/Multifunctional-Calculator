@@ -43,6 +43,7 @@ class BasicViewModel(
 ) : ViewModel() {
 
     private var pendingJob: Job? = null
+    private var equalsJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         initialUiState()
@@ -79,6 +80,7 @@ class BasicViewModel(
     }
 
     fun onTokenPressed(token: String, type: TokenType, exitSecondMode: Boolean = false) {
+        equalsJob?.cancel()
         val current = _uiState.value
         val edited = ExpressionEditor.insertToken(
             currentText = current.expression,
@@ -103,6 +105,7 @@ class BasicViewModel(
     }
 
     fun onDeletePressed() {
+        equalsJob?.cancel()
         val current = _uiState.value
         val edited = ExpressionEditor.deleteAtSelection(
             currentText = current.expression,
@@ -123,6 +126,7 @@ class BasicViewModel(
 
     fun onClearPressed() {
         pendingJob?.cancel()
+        equalsJob?.cancel()
         applyEdit(
             expression = "",
             selectionStart = 0,
@@ -180,10 +184,12 @@ class BasicViewModel(
         if (raw.isEmpty() || _uiState.value.isError) return
 
         pendingJob?.cancel()
-        viewModelScope.launch {
+        equalsJob?.cancel()
+        equalsJob = viewModelScope.launch {
             val eval = withContext(computationDispatcher) {
                 ScientificCalculator.evaluate(raw)
             }
+            if (_uiState.value.expression.trim() != raw) return@launch
             when (eval) {
                 EvalResult.Empty -> Unit
                 is EvalResult.Success -> {

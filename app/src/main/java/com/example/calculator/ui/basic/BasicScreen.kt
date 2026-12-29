@@ -590,8 +590,8 @@ private fun CalculatorDisplayPanel(
                     onClick = onCopyDisplay,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 6.dp, end = 6.dp)
-                        .size(40.dp)
+                        .padding(top = 4.dp, end = 4.dp)
+                        .size(48.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_copy),

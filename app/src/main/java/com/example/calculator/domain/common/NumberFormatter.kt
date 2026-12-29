@@ -24,9 +24,6 @@ object NumberFormatter {
     fun formatExpression(raw: String, locale: Locale = Locale.US): String =
         formatExpressionWithMapping(raw, locale, insertOperatorBreaks = false).text
 
-    fun formatNumber(raw: String, locale: Locale = Locale.US): String =
-        formatExpressionWithMapping(raw, locale, insertOperatorBreaks = false).text
-
     fun formatExpressionWithMapping(
         raw: String,
         locale: Locale = Locale.US,

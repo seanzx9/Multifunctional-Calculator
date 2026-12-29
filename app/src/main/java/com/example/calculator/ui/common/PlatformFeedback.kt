@@ -16,7 +16,6 @@ import com.example.calculator.R
  * to avoid per-press Binder capability queries and allocations.
  */
 object PlatformFeedback {
-    private const val DEFAULT_AMPLITUDE = 150
     private const val TAP_CLICK_SCALE = 0.65f
     private const val TAP_TICK_SCALE = 0.85f
     private const val CONFIRM_CLICK_SCALE = 0.85f
@@ -55,12 +54,6 @@ object PlatformFeedback {
     fun action(context: Context) {
         val engine = engineFor(context) ?: return
         vibrateEffect(engine, engine.actionEffect)
-    }
-
-    fun vibrate(context: Context, durationMs: Long, amplitude: Int = DEFAULT_AMPLITUDE) {
-        val engine = engineFor(context) ?: return
-        val resolvedAmplitude = resolveAmplitude(engine.hasAmplitudeControl, amplitude)
-        vibrateEffect(engine, VibrationEffect.createOneShot(durationMs, resolvedAmplitude))
     }
 
     fun copyToClipboard(context: Context, label: String, text: String) {

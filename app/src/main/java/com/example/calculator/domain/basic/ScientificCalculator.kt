@@ -256,7 +256,7 @@ object ScientificCalculator {
         var guess = if (initialDouble.isFinite() && initialDouble > 0.0) {
             BigDecimal.valueOf(initialDouble)
         } else {
-            BigDecimal.ONE
+            BigDecimal.ONE.movePointRight((x.precision() - x.scale()) / 2)
         }
         val two = BigDecimal.valueOf(2)
         val tolerance = BigDecimal("1E-30")
@@ -278,7 +278,7 @@ object ScientificCalculator {
         var guess = if (initialDouble.isFinite() && initialDouble > 0.0) {
             BigDecimal.valueOf(initialDouble)
         } else {
-            BigDecimal.ONE
+            BigDecimal.ONE.movePointRight((x.precision() - x.scale()) / 3)
         }
         val three = BigDecimal.valueOf(3)
         val tolerance = BigDecimal("1E-30")

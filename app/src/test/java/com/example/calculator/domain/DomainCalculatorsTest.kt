@@ -107,6 +107,19 @@ class DomainCalculatorsTest {
         // Division by zero returns Error, does not throw
         val divZero = BitwiseDomainCalculator.calculate("10", NumberBase.DEC, "0", NumberBase.DEC, Operation.DIV, false, Locale.US)
         assertTrue(divZero is EvalResult.Error)
+
+        // Shift amounts outside 0..63 return Error instead of silently wrapping mod 64
+        val shiftTooBig = BitwiseDomainCalculator.calculate("1", NumberBase.DEC, "64", NumberBase.DEC, Operation.LEFT_SHIFT, false, Locale.US)
+        assertTrue(shiftTooBig is EvalResult.Error)
+        assertEquals("Shift amount must be between 0 and 63", (shiftTooBig as EvalResult.Error).message)
+
+        val shiftNeg = BitwiseDomainCalculator.calculate("8", NumberBase.DEC, "-1", NumberBase.DEC, Operation.RIGHT_SHIFT, true, Locale.US)
+        assertTrue(shiftNeg is EvalResult.Error)
+
+        // Negative decimal operand requires two's complement in two-operand ops too
+        val negUnsigned = BitwiseDomainCalculator.calculate("-5", NumberBase.DEC, "3", NumberBase.DEC, Operation.ADD, false, Locale.US)
+        assertTrue(negUnsigned is EvalResult.Error)
+        assertEquals("Negative value requires Two's Complement", (negUnsigned as EvalResult.Error).message)
     }
 
     // --- UnitDomainConverter ---

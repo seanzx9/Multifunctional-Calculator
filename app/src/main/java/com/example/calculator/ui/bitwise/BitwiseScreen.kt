@@ -59,6 +59,7 @@ import com.example.calculator.domain.bitwise.BitwiseDomainCalculator.NumberBase
 import com.example.calculator.domain.bitwise.BitwiseDomainCalculator.Operation
 import com.example.calculator.ui.common.PlatformFeedback
 import com.example.calculator.ui.common.SectionTransitions
+import com.example.calculator.ui.common.SubtleClearIconButton
 import com.example.calculator.ui.theme.CalculatorTheme
 
 @Composable
@@ -187,6 +188,21 @@ fun BitwiseScreen(
                         }
                     }
                 )
+                AnimatedVisibility(
+                    visible = state.isError && !state.errorMessage.isNullOrBlank(),
+                    enter = SectionTransitions.enter,
+                    exit = SectionTransitions.exit
+                ) {
+                    Text(
+                        text = state.errorMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CalculatorTheme.colors.lossRed,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
             }
         }
 
@@ -411,6 +427,8 @@ private fun OperandInputSection(
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val clearValueLabel = stringResource(R.string.a11y_clear_value)
     val keyboardType = when (base) {
         NumberBase.HEX -> KeyboardType.Ascii
         NumberBase.DEC, NumberBase.BIN -> KeyboardType.Number
@@ -436,6 +454,19 @@ private fun OperandInputSection(
             textStyle = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = FontFamily.Monospace
             ),
+            trailingIcon = if (value.isNotEmpty()) {
+                {
+                    SubtleClearIconButton(
+                        onClick = {
+                            PlatformFeedback.tap(context)
+                            onValueChange("")
+                        },
+                        contentDescription = clearValueLabel
+                    )
+                }
+            } else {
+                null
+            },
             keyboardOptions = KeyboardOptions(
                 keyboardType = keyboardType,
                 imeAction = ImeAction.Done

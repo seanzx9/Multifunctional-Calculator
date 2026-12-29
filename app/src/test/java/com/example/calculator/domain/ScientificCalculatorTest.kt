@@ -36,9 +36,11 @@ class ScientificCalculatorTest {
 
         assertSuccess("3", "√(9)")
         assertSuccess("0", "√(0)")
+        assertSuccess("1E+200", "√(1E400)")
         assertSuccess("3", "³√(27)")
         assertSuccess("-3", "³√(-27)")
         assertSuccess("0", "³√(0)")
+        assertSuccess("1E+120", "³√(1E360)")
     }
 
     @Test
