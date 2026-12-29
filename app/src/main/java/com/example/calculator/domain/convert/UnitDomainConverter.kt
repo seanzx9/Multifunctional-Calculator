@@ -137,22 +137,22 @@ object UnitDomainConverter {
             UnitSpec("cen", "Century", BigDecimal("3153600000"))
         ),
         Category.CURRENCY to listOf(
-            UnitSpec("USD", "US dollar (USD)", currencyCode = "USD"),
-            UnitSpec("EUR", "Euro (EUR)", currencyCode = "EUR"),
+            UnitSpec("AUD", "Australian dollar (AUD)", currencyCode = "AUD"),
             UnitSpec("GBP", "British pound (GBP)", currencyCode = "GBP"),
             UnitSpec("CAD", "Canadian dollar (CAD)", currencyCode = "CAD"),
-            UnitSpec("MXN", "Mexican peso (MXN)", currencyCode = "MXN"),
-            UnitSpec("AUD", "Australian dollar (AUD)", currencyCode = "AUD"),
-            UnitSpec("JPY", "Japanese yen (JPY)", currencyCode = "JPY"),
             UnitSpec("CNY", "Chinese yuan (CNY)", currencyCode = "CNY"),
-            UnitSpec("KRW", "Korean won (KRW)", currencyCode = "KRW"),
+            UnitSpec("EUR", "Euro (EUR)", currencyCode = "EUR"),
             UnitSpec("HKD", "Hong Kong dollar (HKD)", currencyCode = "HKD"),
-            UnitSpec("SGD", "Singapore dollar (SGD)", currencyCode = "SGD"),
             UnitSpec("INR", "Indian rupee (INR)", currencyCode = "INR"),
-            UnitSpec("RUB", "Russian ruble (RUB)", currencyCode = "RUB"),
-            UnitSpec("CHF", "Swiss franc (CHF)", currencyCode = "CHF"),
+            UnitSpec("JPY", "Japanese yen (JPY)", currencyCode = "JPY"),
+            UnitSpec("KRW", "Korean won (KRW)", currencyCode = "KRW"),
+            UnitSpec("MXN", "Mexican peso (MXN)", currencyCode = "MXN"),
             UnitSpec("NZD", "New Zealand dollar (NZD)", currencyCode = "NZD"),
-            UnitSpec("ZAR", "South African rand (ZAR)", currencyCode = "ZAR")
+            UnitSpec("RUB", "Russian ruble (RUB)", currencyCode = "RUB"),
+            UnitSpec("SGD", "Singapore dollar (SGD)", currencyCode = "SGD"),
+            UnitSpec("ZAR", "South African rand (ZAR)", currencyCode = "ZAR"),
+            UnitSpec("CHF", "Swiss franc (CHF)", currencyCode = "CHF"),
+            UnitSpec("USD", "US dollar (USD)", currencyCode = "USD")
         )
     )
 

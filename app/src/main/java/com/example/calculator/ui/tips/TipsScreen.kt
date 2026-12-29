@@ -1,5 +1,9 @@
 package com.example.calculator.ui.tips
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,8 +48,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +78,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.calculator.R
 import com.example.calculator.domain.tips.TipDomainCalculator.ChargeValueType
 import com.example.calculator.ui.common.PlatformFeedback
+import com.example.calculator.ui.common.SectionTransitions
 import com.example.calculator.ui.common.SubtleClearIconButton
 import com.example.calculator.ui.common.rememberFormattedNumberFieldState
 import com.example.calculator.ui.theme.CalculatorTheme
@@ -167,12 +176,15 @@ fun TipsScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
-    val totalLabel = stringResource(R.string.total)
-    val tipLabel = stringResource(R.string.tip)
+    val totalLabel = stringResource(
+        if (state.splitCount > 1) R.string.total_per_person else R.string.total
+    )
+    val tipLabel = stringResource(
+        if (state.splitCount > 1) R.string.tip_per_person else R.string.tip
+    )
     val chargesTotalLabel = stringResource(R.string.charges_total)
     val chargesShortLabel = stringResource(R.string.charges_short)
     val grandTotalLabel = stringResource(R.string.grand_total)
-    val grandShortLabel = stringResource(R.string.grand_short)
     val copyLabel = stringResource(R.string.a11y_copy_value)
     val clearValueLabel = stringResource(R.string.a11y_clear_value)
     val modes = listOf(
@@ -233,33 +245,44 @@ fun TipsScreen(
                     onCopy = { onCopyValue(totalLabel, state.totalPerPersonText) }
                 )
                 HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
-                ResultMetricRow(
-                    label = tipLabel,
-                    value = state.tipPerPersonText,
-                    highlight = false,
-                    copyActionLabel = copyLabel,
-                    onCopy = { onCopyValue(tipLabel, state.tipPerPersonText) }
-                )
-                if (isAdvanced) {
-                    HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ResultMetricRow(
+                        label = tipLabel,
+                        value = state.tipPerPersonText,
+                        highlight = false,
+                        copyActionLabel = copyLabel,
+                        onCopy = { onCopyValue(tipLabel, state.tipPerPersonText) }
+                    )
+                    AnimatedVisibility(
+                        visible = isAdvanced,
+                        enter = SectionTransitions.enter,
+                        exit = SectionTransitions.exit
                     ) {
-                        CompactSummaryChip(
-                            label = chargesShortLabel,
-                            value = state.chargesTotalText,
-                            copyActionLabel = copyLabel,
-                            onCopy = { onCopyValue(chargesTotalLabel, state.chargesTotalText) }
-                        )
-                        if (state.splitCount > 1) {
-                            CompactSummaryChip(
-                                label = grandShortLabel,
-                                value = state.grandTotalText,
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            SecondaryMetricRow(
+                                label = chargesShortLabel,
+                                value = state.chargesTotalText,
                                 copyActionLabel = copyLabel,
-                                onCopy = { onCopyValue(grandTotalLabel, state.grandTotalText) }
+                                onCopy = { onCopyValue(chargesTotalLabel, state.chargesTotalText) }
                             )
+                            AnimatedVisibility(
+                                visible = state.splitCount > 1,
+                                enter = SectionTransitions.enter,
+                                exit = SectionTransitions.exit
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    SecondaryMetricRow(
+                                        label = grandTotalLabel,
+                                        value = state.grandTotalText,
+                                        copyActionLabel = copyLabel,
+                                        onCopy = { onCopyValue(grandTotalLabel, state.grandTotalText) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -270,7 +293,7 @@ fun TipsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 560.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isAdvanced) 14.dp else 16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             val billFieldLabel = if (isAdvanced) {
                 stringResource(R.string.subtotal)
@@ -278,58 +301,67 @@ fun TipsScreen(
                 stringResource(R.string.bill)
             }
             val lockBillCursor = state.billCents == 0L
-            OutlinedTextField(
-                value = billFieldState.valueFor(state.billText, lockCursorToEnd = lockBillCursor),
-                onValueChange = { updated ->
-                    billFieldState.onValueChange(
-                        currentText = state.billText,
-                        updated = updated,
-                        lockCursorToEnd = lockBillCursor
-                    )?.let(onBillChanged)
-                },
-                label = { Text(billFieldLabel) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                textStyle = MaterialTheme.typography.headlineSmall.copy(
-                    textAlign = TextAlign.End,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                trailingIcon = if (state.billCents != 0L) {
-                    {
-                        SubtleClearIconButton(
-                            onClick = {
-                                PlatformFeedback.tap(context)
-                                onBillChanged("")
-                            },
-                            contentDescription = clearValueLabel
+            Column(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = billFieldState.valueFor(state.billText, lockCursorToEnd = lockBillCursor),
+                    onValueChange = { updated ->
+                        billFieldState.onValueChange(
+                            currentText = state.billText,
+                            updated = updated,
+                            lockCursorToEnd = lockBillCursor
+                        )?.let(onBillChanged)
+                    },
+                    label = { Text(billFieldLabel) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                        textAlign = TextAlign.End,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    trailingIcon = if (state.billCents != 0L) {
+                        {
+                            SubtleClearIconButton(
+                                onClick = {
+                                    PlatformFeedback.tap(context)
+                                    onBillChanged("")
+                                },
+                                contentDescription = clearValueLabel
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                AnimatedVisibility(
+                    visible = isAdvanced,
+                    enter = SectionTransitions.enter,
+                    exit = SectionTransitions.exit
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        TaxAndChargesCard(
+                            charges = state.charges,
+                            canAddCharge = state.canAddCharge,
+                            includeChargesInTip = state.includeChargesInTip,
+                            clearValueLabel = clearValueLabel,
+                            onAddCharge = onAddCharge,
+                            onRemoveCharge = onRemoveCharge,
+                            onChargeLabelChanged = onChargeLabelChanged,
+                            onChargeTypeChanged = onChargeTypeChanged,
+                            onChargeValueChanged = onChargeValueChanged,
+                            onIncludeChargesInTipChanged = onIncludeChargesInTipChanged,
+                            onClearTap = { PlatformFeedback.tap(context) },
+                            onDone = { focusManager.clearFocus() }
                         )
                     }
-                } else {
-                    null
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (isAdvanced) {
-                TaxAndChargesCard(
-                    charges = state.charges,
-                    canAddCharge = state.canAddCharge,
-                    includeChargesInTip = state.includeChargesInTip,
-                    clearValueLabel = clearValueLabel,
-                    onAddCharge = onAddCharge,
-                    onRemoveCharge = onRemoveCharge,
-                    onChargeLabelChanged = onChargeLabelChanged,
-                    onChargeTypeChanged = onChargeTypeChanged,
-                    onChargeValueChanged = onChargeValueChanged,
-                    onIncludeChargesInTipChanged = onIncludeChargesInTipChanged,
-                    onClearTap = { PlatformFeedback.tap(context) },
-                    onDone = { focusManager.clearFocus() }
-                )
+                }
             }
 
             val lockTipCursor = state.tipPercent == 0
@@ -346,12 +378,6 @@ fun TipsScreen(
                         lockCursorToEnd = lockTipCursor
                     )?.let(onTipPercentChanged)
                 },
-                showClear = state.tipPercent != 0,
-                clearDescription = clearValueLabel,
-                onClear = {
-                    PlatformFeedback.tap(context)
-                    onTipPercentChanged("")
-                },
                 onDecrement = onDecrementTip,
                 onIncrement = onIncrementTip,
                 decrementDescription = stringResource(R.string.decrease_tip),
@@ -364,12 +390,6 @@ fun TipsScreen(
                 value = splitFieldState.valueFor(state.splitText),
                 onValueChange = { updated ->
                     splitFieldState.onValueChange(state.splitText, updated)?.let(onSplitChanged)
-                },
-                showClear = state.splitCount > 1,
-                clearDescription = clearValueLabel,
-                onClear = {
-                    PlatformFeedback.tap(context)
-                    onSplitChanged("")
                 },
                 onDecrement = onDecrementSplit,
                 onIncrement = onIncrementSplit,
@@ -405,6 +425,11 @@ fun TipsScreen(
     }
 }
 
+private data class AnimatedChargeEntry(
+    val charge: ExtraChargeUi,
+    val visibility: MutableTransitionState<Boolean>
+)
+
 @Composable
 private fun TaxAndChargesCard(
     charges: List<ExtraChargeUi>,
@@ -421,6 +446,52 @@ private fun TaxAndChargesCard(
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val entries = remember {
+        mutableStateListOf<AnimatedChargeEntry>().apply {
+            charges.forEach { add(AnimatedChargeEntry(it, MutableTransitionState(true))) }
+        }
+    }
+    val activeById = remember(charges) { charges.associateBy { it.id } }
+
+    LaunchedEffect(charges) {
+        for (i in entries.indices) {
+            val entry = entries[i]
+            val active = activeById[entry.charge.id]
+            if (active != null) {
+                entries[i] = entry.copy(charge = active)
+                entry.visibility.targetState = true
+            } else {
+                entry.visibility.targetState = false
+            }
+        }
+        val existingIds = entries.map { it.charge.id }.toSet()
+        for (charge in charges) {
+            if (charge.id !in existingIds) {
+                entries.add(
+                    AnimatedChargeEntry(
+                        charge = charge,
+                        visibility = MutableTransitionState(false).apply { targetState = true }
+                    )
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            entries
+                .filter { !it.visibility.targetState && it.visibility.isIdle }
+                .map { it.charge.id }
+        }.collect { finishedIds ->
+            if (finishedIds.isNotEmpty()) {
+                val idSet = finishedIds.toSet()
+                entries.removeAll {
+                    it.charge.id in idSet && !it.visibility.targetState && it.visibility.isIdle
+                }
+            }
+        }
+    }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -440,7 +511,11 @@ private fun TaxAndChargesCard(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (canAddCharge) {
+                AnimatedVisibility(
+                    visible = canAddCharge,
+                    enter = fadeIn(SectionTransitions.alphaSpec),
+                    exit = fadeOut(SectionTransitions.alphaSpec)
+                ) {
                     TextButton(onClick = onAddCharge) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
@@ -455,35 +530,59 @@ private fun TaxAndChargesCard(
 
             HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
 
-            if (charges.isEmpty()) {
+            AnimatedVisibility(
+                visible = charges.isEmpty(),
+                enter = SectionTransitions.enter,
+                exit = SectionTransitions.exit
+            ) {
                 Text(
                     text = stringResource(R.string.no_extra_charges),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                 )
-            } else {
-                charges.forEachIndexed { index, charge ->
-                    key(charge.id) {
-                        if (index > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                                color = CalculatorTheme.colors.subtleDivider
+            }
+
+            entries.forEachIndexed { index, entry ->
+                key(entry.charge.id) {
+                    val liveCharge = activeById[entry.charge.id] ?: entry.charge
+                    val isActive = entry.charge.id in activeById
+                    AnimatedVisibility(
+                        visibleState = entry.visibility,
+                        enter = SectionTransitions.enter,
+                        exit = SectionTransitions.exit
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    color = CalculatorTheme.colors.subtleDivider
+                                )
+                            }
+                            ExtraChargeRow(
+                                charge = liveCharge,
+                                clearValueLabel = clearValueLabel,
+                                onLabelChanged = {
+                                    if (isActive) onChargeLabelChanged(liveCharge.id, it)
+                                },
+                                onTypeChanged = {
+                                    if (isActive) onChargeTypeChanged(liveCharge.id, it)
+                                },
+                                onValueChanged = {
+                                    if (isActive) onChargeValueChanged(liveCharge.id, it)
+                                },
+                                onClearValue = {
+                                    if (isActive) {
+                                        onClearTap()
+                                        onChargeValueChanged(liveCharge.id, "")
+                                    }
+                                },
+                                onRemove = {
+                                    if (isActive) onRemoveCharge(liveCharge.id)
+                                },
+                                onDone = onDone
                             )
                         }
-                        ExtraChargeRow(
-                            charge = charge,
-                            clearValueLabel = clearValueLabel,
-                            onLabelChanged = { onChargeLabelChanged(charge.id, it) },
-                            onTypeChanged = { onChargeTypeChanged(charge.id, it) },
-                            onValueChanged = { onChargeValueChanged(charge.id, it) },
-                            onClearValue = {
-                                onClearTap()
-                                onChargeValueChanged(charge.id, "")
-                            },
-                            onRemove = { onRemoveCharge(charge.id) },
-                            onDone = onDone
-                        )
                     }
                 }
             }
@@ -781,7 +880,7 @@ private fun ResultMetricRow(
 }
 
 @Composable
-private fun CompactSummaryChip(
+private fun SecondaryMetricRow(
     label: String,
     value: String,
     copyActionLabel: String,
@@ -790,26 +889,29 @@ private fun CompactSummaryChip(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
             .combinedClickable(
                 onClick = onCopy,
                 onClickLabel = copyActionLabel,
                 onLongClick = onCopy,
                 onLongClickLabel = copyActionLabel
             )
-            .semantics(mergeDescendants = true) {}
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .semantics(mergeDescendants = true) {
+                liveRegion = LiveRegionMode.Polite
+            }
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -821,9 +923,6 @@ private fun StepperFieldRow(
     label: String,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
-    showClear: Boolean,
-    clearDescription: String,
-    onClear: () -> Unit,
     onDecrement: () -> Unit,
     onIncrement: () -> Unit,
     decrementDescription: String,
@@ -863,16 +962,6 @@ private fun StepperFieldRow(
                     textAlign = TextAlign.Center,
                     fontWeight = FontWeight.SemiBold
                 ),
-                trailingIcon = if (showClear) {
-                    {
-                        SubtleClearIconButton(
-                            onClick = onClear,
-                            contentDescription = clearDescription
-                        )
-                    }
-                } else {
-                    null
-                },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Done

@@ -101,7 +101,16 @@ class TipsAndStocksViewModelTest {
 
         vm.onReset()
         assertEquals("$0.00", vm.uiState.value.changeText)
+        assertEquals("$0.00", vm.uiState.value.perShareChangeText)
         assertEquals("0%", vm.uiState.value.percentChangeText)
         assertEquals(Direction.NEUTRAL, vm.uiState.value.direction)
+
+        vm.onQuantityChanged("16")
+        vm.onOriginalPriceChanged("5825")
+        vm.onNewPriceChanged("6412")
+        assertEquals("$93.92", vm.uiState.value.changeText)
+        assertEquals("$5.87", vm.uiState.value.perShareChangeText)
+        assertEquals("10.08%", vm.uiState.value.percentChangeText)
+        assertEquals(Direction.GAIN, vm.uiState.value.direction)
     }
 }

@@ -1,5 +1,6 @@
 package com.example.calculator.ui.stocks
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import com.example.calculator.R
 import com.example.calculator.domain.stocks.StockDomainCalculator.Direction
 import com.example.calculator.ui.common.GroupingVisualTransformation
 import com.example.calculator.ui.common.PlatformFeedback
+import com.example.calculator.ui.common.SectionTransitions
 import com.example.calculator.ui.common.SubtleClearIconButton
 import com.example.calculator.ui.common.rememberFormattedNumberFieldState
 import com.example.calculator.ui.theme.CalculatorTheme
@@ -96,7 +98,12 @@ fun StocksScreen(
     val originalFieldState = rememberFormattedNumberFieldState(state.originalText)
     val newFieldState = rememberFormattedNumberFieldState(state.newText)
     val clearValueLabel = stringResource(R.string.a11y_clear_value)
-    val changeLabel = stringResource(R.string.price_change)
+    val changeLabel = when (state.direction) {
+        Direction.GAIN -> stringResource(R.string.total_gain)
+        Direction.LOSS -> stringResource(R.string.total_loss)
+        Direction.NEUTRAL -> stringResource(R.string.total_change)
+    }
+    val perShareLabel = stringResource(R.string.per_share)
     val percentLabel = stringResource(R.string.percent_change)
     val copyLabel = stringResource(R.string.a11y_copy_value)
     val directionWord = when (state.direction) {
@@ -136,15 +143,56 @@ fun StocksScreen(
                 // Always rendered so inputs below never jump when direction changes.
                 DirectionBadge(direction = state.direction)
 
-                StockMetricRow(
-                    label = changeLabel,
-                    value = state.changeText,
-                    spokenSummary = "$directionWord, $changeLabel, ${state.changeText}",
-                    valueColor = resultColor,
-                    isPrimary = true,
-                    copyActionLabel = copyLabel,
-                    onCopy = { onCopyValue(changeLabel, state.changeText) }
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    StockMetricRow(
+                        label = changeLabel,
+                        value = state.changeText,
+                        spokenSummary = "$changeLabel, ${state.changeText}",
+                        valueColor = resultColor,
+                        isPrimary = true,
+                        copyActionLabel = copyLabel,
+                        onCopy = { onCopyValue(changeLabel, state.changeText) }
+                    )
+                    AnimatedVisibility(
+                        visible = state.quantity > 1L,
+                        enter = SectionTransitions.enter,
+                        exit = SectionTransitions.exit
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .combinedClickable(
+                                        onClick = { onCopyValue(perShareLabel, state.perShareChangeText) },
+                                        onClickLabel = copyLabel,
+                                        onLongClick = { onCopyValue(perShareLabel, state.perShareChangeText) },
+                                        onLongClickLabel = copyLabel
+                                    )
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = "$directionWord, $perShareLabel, ${state.perShareChangeText}"
+                                        liveRegion = LiveRegionMode.Polite
+                                    }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = perShareLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = state.perShareChangeText,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = resultColor
+                                )
+                            }
+                        }
+                    }
+                }
                 HorizontalDivider(color = CalculatorTheme.colors.subtleDivider)
                 StockMetricRow(
                     label = percentLabel,
@@ -409,6 +457,7 @@ private fun StocksScreenLightPreview() {
                 newCents = 7_500L,
                 newText = "$75.00",
                 changeText = "$250.00",
+                perShareChangeText = "$25.00",
                 percentChangeText = "50%",
                 direction = Direction.GAIN
             ),

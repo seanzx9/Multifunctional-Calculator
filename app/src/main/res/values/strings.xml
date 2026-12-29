@@ -71,17 +71,22 @@
     <string name="charges_total">Charges total</string>
     <string name="charges_short">Charges</string>
     <string name="grand_total">Grand total</string>
-    <string name="grand_short">Grand</string>
+    <string name="total_per_person">Total / person</string>
+    <string name="tip_per_person">Tip / person</string>
     <string name="add_charge_short">Add</string>
     <string name="no_extra_charges">No extra charges added</string>
 
     <string name="stocks">Stocks</string>
     <string name="quantity">Quantity</string>
-    <string name="original_value">Original</string>
-    <string name="new_value">New</string>
+    <string name="original_value">Original price</string>
+    <string name="new_value">New price</string>
     <string name="stock_gain">Gain</string>
     <string name="stock_loss">Loss</string>
     <string name="stock_unchanged">Unchanged</string>
+    <string name="total_gain">Total gain</string>
+    <string name="total_loss">Total loss</string>
+    <string name="total_change">Total change</string>
+    <string name="per_share">Per share</string>
 
     <string name="bitwise">Bitwise</string>
     <string name="dec_type">Dec</string>
@@ -91,8 +96,14 @@
     <string name="hex_type">Hex</string>
     <string name="hex_result">Hex result</string>
     <string name="com">Two\'s complement</string>
+    <string name="val_single">Value</string>
     <string name="val1">First value</string>
     <string name="val2">Second value</string>
+    <string name="val_shift_amount">Shift amount</string>
+    <string name="bitwise_example_dec">e.g. 42</string>
+    <string name="bitwise_example_bin">e.g. 101010</string>
+    <string name="bitwise_example_hex">e.g. 2A</string>
+    <string name="bitwise_example_shift">e.g. 2</string>
     <string name="con">\u21C6</string>
     <string name="and">\uff06</string>
     <string name="or">|</string>
@@ -117,7 +128,6 @@
     <string name="no_history">No calculations yet</string>
     <string name="history_title">History</string>
     <string name="clear_history">Clear</string>
-    <string name="price_change">Price change</string>
     <string name="percent_change">Percent change</string>
     <string name="decrease_tip">Decrease tip percent</string>
     <string name="increase_tip">Increase tip percent</string>

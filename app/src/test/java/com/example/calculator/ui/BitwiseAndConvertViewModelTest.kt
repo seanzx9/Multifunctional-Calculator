@@ -96,6 +96,23 @@ class BitwiseAndConvertViewModelTest {
             assertEquals("USD", vm.uiState.value.toUnit.currencyCode)
         }
 
+    @Test
+    fun convertViewModel_partialCurrencySavedStateFallsBackToLocalePair() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val handle = SavedStateHandle(
+                mapOf(
+                    "convert_category" to Category.CURRENCY.name,
+                    "convert_from_unit" to "INVALID"
+                )
+            )
+            val vm = ConvertViewModel(FakeCurrencyRatesRepository(), handle) { Locale.US }
+            advanceUntilIdle()
+
+            assertEquals(Category.CURRENCY, vm.uiState.value.category)
+            assertEquals("USD", vm.uiState.value.fromUnit.currencyCode)
+            assertEquals("EUR", vm.uiState.value.toUnit.currencyCode)
+        }
+
     private class FakeCurrencyRatesRepository : CurrencyRatesRepository {
         private val _state = MutableStateFlow<CurrencyRatesState>(CurrencyRatesState.Loading)
         override val state: StateFlow<CurrencyRatesState> = _state

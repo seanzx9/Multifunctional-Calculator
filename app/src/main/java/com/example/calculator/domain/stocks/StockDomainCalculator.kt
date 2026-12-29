@@ -22,10 +22,14 @@ object StockDomainCalculator {
 
     data class Result(
         val signedChange: BigDecimal,
-        val absPercentChange: BigDecimal
+        val absPercentChange: BigDecimal,
+        val signedPerShareChange: BigDecimal
     ) {
         val absChange: BigDecimal
             get() = signedChange.abs()
+
+        val absPerShareChange: BigDecimal
+            get() = signedPerShareChange.abs()
 
         val direction: Direction
             get() = when {
@@ -37,6 +41,9 @@ object StockDomainCalculator {
         fun formatAbsChange(locale: Locale = Locale.US): String =
             NumberFormat.getCurrencyInstance(locale).format(absChange)
 
+        fun formatAbsPerShareChange(locale: Locale = Locale.US): String =
+            NumberFormat.getCurrencyInstance(locale).format(absPerShareChange)
+
         fun formatAbsPercent(locale: Locale = Locale.US): String {
             val df = DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(locale))
             return "${df.format(absPercentChange)}%"
@@ -45,11 +52,17 @@ object StockDomainCalculator {
 
     fun calculate(quantity: BigDecimal, originalPrice: BigDecimal, newPrice: BigDecimal): Result {
         if (quantity.compareTo(BigDecimal.ZERO) == 0) {
-            return Result(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal.ZERO)
+            val zeroMoney = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+            return Result(
+                signedChange = zeroMoney,
+                absPercentChange = BigDecimal.ZERO,
+                signedPerShareChange = zeroMoney
+            )
         }
 
         val diff = newPrice.subtract(originalPrice)
         val signedChange = quantity.multiply(diff).setScale(2, RoundingMode.HALF_UP)
+        val signedPerShareChange = diff.setScale(2, RoundingMode.HALF_UP)
         val absPercentChange = if (originalPrice.compareTo(BigDecimal.ZERO) == 0) {
             BigDecimal.ZERO
         } else {
@@ -57,7 +70,11 @@ object StockDomainCalculator {
                 .multiply(ONE_HUNDRED)
                 .divide(originalPrice.abs(), 2, RoundingMode.HALF_UP)
         }
-        return Result(signedChange = signedChange, absPercentChange = absPercentChange)
+        return Result(
+            signedChange = signedChange,
+            absPercentChange = absPercentChange,
+            signedPerShareChange = signedPerShareChange
+        )
     }
 
     fun sanitizeQuantity(raw: String): Long {

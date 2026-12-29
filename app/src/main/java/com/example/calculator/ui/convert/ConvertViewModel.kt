@@ -175,7 +175,7 @@ class ConvertViewModel(
         val units = UnitDomainConverter.unitsFor(category)
         val fromId = savedStateHandle.get<String>(KEY_FROM_UNIT)
         val toId = savedStateHandle.get<String>(KEY_TO_UNIT)
-        val (defaultFrom, defaultTo) = if (category == Category.CURRENCY && fromId == null && toId == null) {
+        val (defaultFrom, defaultTo) = if (category == Category.CURRENCY) {
             UnitDomainConverter.defaultCurrencyPair(localeProvider())
         } else {
             units[category.defaultFromIndex] to units[category.defaultToIndex]

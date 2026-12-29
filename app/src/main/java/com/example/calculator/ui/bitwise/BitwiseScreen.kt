@@ -1,13 +1,17 @@
 package com.example.calculator.ui.bitwise
 
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -34,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -55,6 +58,7 @@ import com.example.calculator.R
 import com.example.calculator.domain.bitwise.BitwiseDomainCalculator.NumberBase
 import com.example.calculator.domain.bitwise.BitwiseDomainCalculator.Operation
 import com.example.calculator.ui.common.PlatformFeedback
+import com.example.calculator.ui.common.SectionTransitions
 import com.example.calculator.ui.theme.CalculatorTheme
 
 @Composable
@@ -117,6 +121,11 @@ fun BitwiseScreen(
     val decResultLabel = stringResource(R.string.dec_result)
     val binResultLabel = stringResource(R.string.bin_result)
     val hexResultLabel = stringResource(R.string.hex_result)
+    val isShiftOp = state.operation == Operation.LEFT_SHIFT || state.operation == Operation.RIGHT_SHIFT
+    val input1Title = stringResource(if (state.isSecondInputEnabled) R.string.val1 else R.string.val_single)
+    val input2Title = stringResource(if (isShiftOp) R.string.val_shift_amount else R.string.val2)
+    val input1Placeholder = stringResource(examplePlaceholderRes(state.base1, isShiftAmount = false))
+    val input2Placeholder = stringResource(examplePlaceholderRes(state.base2, isShiftAmount = isShiftOp))
 
     Column(
         modifier = modifier
@@ -181,25 +190,40 @@ fun BitwiseScreen(
             }
         }
 
-        OperandInputSection(
-            title = stringResource(R.string.val1),
-            value = state.input1,
-            base = state.base1,
-            enabled = true,
-            onValueChange = onInput1Changed,
-            onBaseChange = onBase1Changed,
-            onDone = { focusManager.clearFocus() }
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp)
+        ) {
+            OperandInputSection(
+                title = input1Title,
+                placeholder = input1Placeholder,
+                value = state.input1,
+                base = state.base1,
+                onValueChange = onInput1Changed,
+                onBaseChange = onBase1Changed,
+                onDone = { focusManager.clearFocus() }
+            )
 
-        OperandInputSection(
-            title = stringResource(R.string.val2),
-            value = state.input2,
-            base = state.base2,
-            enabled = state.isSecondInputEnabled,
-            onValueChange = onInput2Changed,
-            onBaseChange = onBase2Changed,
-            onDone = { focusManager.clearFocus() }
-        )
+            AnimatedVisibility(
+                visible = state.isSecondInputEnabled,
+                enter = SectionTransitions.enter,
+                exit = SectionTransitions.exit
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    OperandInputSection(
+                        title = input2Title,
+                        placeholder = input2Placeholder,
+                        value = state.input2,
+                        base = state.base2,
+                        onValueChange = onInput2Changed,
+                        onBaseChange = onBase2Changed,
+                        onDone = { focusManager.clearFocus() }
+                    )
+                }
+            }
+        }
 
         Surface(
             modifier = Modifier
@@ -295,8 +319,14 @@ fun BitwiseScreen(
                     stringResource(R.string.a11y_op_rshift)
                 )
             )
-            OperationRow(row1, state.operation, onOperationChanged)
-            OperationRow(row2, state.operation, onOperationChanged)
+            val handleOperationSelected: (Operation) -> Unit = { op ->
+                if (!op.requiresSecondOperand) {
+                    focusManager.clearFocus()
+                }
+                onOperationChanged(op)
+            }
+            OperationRow(row1, state.operation, handleOperationSelected)
+            OperationRow(row2, state.operation, handleOperationSelected)
         }
     }
 }
@@ -362,12 +392,20 @@ private fun BitwiseResultItem(
     }
 }
 
+@StringRes
+private fun examplePlaceholderRes(base: NumberBase, isShiftAmount: Boolean): Int = when {
+    isShiftAmount && base == NumberBase.DEC -> R.string.bitwise_example_shift
+    base == NumberBase.DEC -> R.string.bitwise_example_dec
+    base == NumberBase.BIN -> R.string.bitwise_example_bin
+    else -> R.string.bitwise_example_hex
+}
+
 @Composable
 private fun OperandInputSection(
     title: String,
+    placeholder: String,
     value: String,
     base: NumberBase,
-    enabled: Boolean,
     onValueChange: (String) -> Unit,
     onBaseChange: (NumberBase) -> Unit,
     onDone: () -> Unit,
@@ -385,15 +423,14 @@ private fun OperandInputSection(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .widthIn(max = 600.dp),
+            .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            enabled = enabled,
             label = { Text(title) },
+            placeholder = { Text(placeholder) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             textStyle = MaterialTheme.typography.titleMedium.copy(
@@ -413,16 +450,7 @@ private fun OperandInputSection(
                 SegmentedButton(
                     selected = base == itemBase,
                     onClick = { onBaseChange(itemBase) },
-                    enabled = enabled,
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = bases.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        disabledActiveContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                        disabledActiveContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                        disabledActiveBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                        disabledInactiveContainerColor = Color.Transparent,
-                        disabledInactiveContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                        disabledInactiveBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                    )
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = bases.size)
                 ) {
                     Text(label)
                 }

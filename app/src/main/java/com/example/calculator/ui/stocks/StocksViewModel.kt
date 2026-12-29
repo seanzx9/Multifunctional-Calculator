@@ -21,6 +21,7 @@ data class StocksUiState(
     val newCents: Long = 0L,
     val newText: String = "$0.00",
     val changeText: String = "$0.00",
+    val perShareChangeText: String = "$0.00",
     val percentChangeText: String = "0%",
     val direction: Direction = Direction.NEUTRAL
 ) {
@@ -92,6 +93,7 @@ class StocksViewModel(
             newCents = newCents,
             newText = CurrencyInputParser.formatCents(newCents, locale),
             changeText = result.formatAbsChange(locale),
+            perShareChangeText = result.formatAbsPerShareChange(locale),
             percentChangeText = result.formatAbsPercent(locale),
             direction = result.direction
         )

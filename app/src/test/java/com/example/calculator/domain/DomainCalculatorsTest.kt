@@ -279,5 +279,40 @@ class DomainCalculatorsTest {
             newPrice = BigDecimal("25.00")
         )
         assertEquals("2,400%", hugeGain.formatAbsPercent(Locale.US))
+        assertEquals("$24.00", hugeGain.formatAbsPerShareChange(Locale.US))
+    }
+
+    @Test
+    fun stockDomainCalculator_calculatesPerShareChangeAndZeroQuantity() {
+        val result = StockDomainCalculator.calculate(
+            quantity = BigDecimal("16"),
+            originalPrice = BigDecimal("58.25"),
+            newPrice = BigDecimal("64.12")
+        )
+        assertEquals(StockDomainCalculator.Direction.GAIN, result.direction)
+        assertEquals("$93.92", result.formatAbsChange(Locale.US))
+        assertEquals("$5.87", result.formatAbsPerShareChange(Locale.US))
+        assertEquals("10.08%", result.formatAbsPercent(Locale.US))
+
+        val zeroQty = StockDomainCalculator.calculate(
+            quantity = BigDecimal.ZERO,
+            originalPrice = BigDecimal("58.25"),
+            newPrice = BigDecimal("64.12")
+        )
+        assertEquals(StockDomainCalculator.Direction.NEUTRAL, zeroQty.direction)
+        assertEquals("$0.00", zeroQty.formatAbsChange(Locale.US))
+        assertEquals("$0.00", zeroQty.formatAbsPerShareChange(Locale.US))
+    }
+
+    @Test
+    fun unitDomainConverter_currenciesAreSortedAlphabetically() {
+        val currencies = UnitDomainConverter.unitsFor(Category.CURRENCY)
+        val displayNames = currencies.map { it.displayName }
+        val sortedNames = displayNames.sortedWith(String.CASE_INSENSITIVE_ORDER)
+        assertEquals(sortedNames, displayNames)
+        assertTrue(currencies.any { it.currencyCode == "USD" })
+        assertTrue(currencies.any { it.currencyCode == "EUR" })
+        assertEquals("Australian dollar (AUD)", currencies.first().displayName)
+        assertEquals("US dollar (USD)", currencies.last().displayName)
     }
 }
