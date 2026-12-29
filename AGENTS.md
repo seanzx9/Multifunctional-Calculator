@@ -1,6 +1,6 @@
 # AGENTS.md — Multifunctional Calculator
 
-Before taking any action, read and follow `.s-protocol/CORE.md` (if missing, STOP and tell the user).
+Before taking any action, read and follow `.agent-charter/CORE.md` (if missing, STOP and tell the user).
 
 Project-specific context and rules (extends global `~/.gemini/config/AGENTS.md`).
 
