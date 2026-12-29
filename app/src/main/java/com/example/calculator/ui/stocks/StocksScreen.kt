@@ -2,6 +2,9 @@ package com.example.calculator.ui.stocks
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -75,10 +80,7 @@ fun StocksRoute(
         onQuantityChanged = viewModel::onQuantityChanged,
         onOriginalPriceChanged = viewModel::onOriginalPriceChanged,
         onNewPriceChanged = viewModel::onNewPriceChanged,
-        onReset = {
-            PlatformFeedback.action(context)
-            viewModel.onReset()
-        },
+        onReset = viewModel::onReset,
         onCopyValue = { label, value ->
             PlatformFeedback.copyToClipboard(context, label, value)
         },
@@ -98,6 +100,7 @@ fun StocksScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
+    val resetDownGuard = remember { object { var fired = false } }
     val locale = remember { Locale.getDefault() }
     val quantityTransformation = remember(locale) { GroupingOutputTransformation(locale) }
     val quantityFieldState = rememberFormattedNumberFieldState(state.quantityText)
@@ -377,6 +380,10 @@ fun StocksScreen(
 
         Button(
             onClick = {
+                if (!resetDownGuard.fired) {
+                    PlatformFeedback.action(context)
+                }
+                resetDownGuard.fired = false
                 focusManager.clearFocus()
                 onReset()
             },
@@ -389,6 +396,23 @@ fun StocksScreen(
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
                 .heightIn(min = 52.dp)
+                .pointerInput(context) {
+                    awaitEachGesture {
+                        awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        resetDownGuard.fired = true
+                        PlatformFeedback.action(context)
+                        val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                        val releasedInside = up != null &&
+                            up.position.x in 0f..size.width.toFloat() &&
+                            up.position.y in 0f..size.height.toFloat()
+                        if (!releasedInside) {
+                            resetDownGuard.fired = false
+                        }
+                    }
+                }
         ) {
             Text(
                 text = stringResource(R.string.reset),

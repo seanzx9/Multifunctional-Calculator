@@ -6,6 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +65,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -147,7 +152,6 @@ fun TipsRoute(
             viewModel.onIncludeChargesInTipChanged(include)
         },
         onReset = {
-            PlatformFeedback.action(context)
             viewModel.onReset(defaultTaxLabel)
         },
         onCopyValue = { label, value ->
@@ -180,6 +184,7 @@ fun TipsScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
+    val resetDownGuard = remember { object { var fired = false } }
     val totalLabel = stringResource(
         if (state.splitCount > 1) R.string.total_per_person else R.string.total
     )
@@ -407,6 +412,10 @@ fun TipsScreen(
 
         Button(
             onClick = {
+                if (!resetDownGuard.fired) {
+                    PlatformFeedback.action(context)
+                }
+                resetDownGuard.fired = false
                 focusManager.clearFocus()
                 onReset()
             },
@@ -419,6 +428,23 @@ fun TipsScreen(
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
                 .heightIn(min = 52.dp)
+                .pointerInput(context) {
+                    awaitEachGesture {
+                        awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        resetDownGuard.fired = true
+                        PlatformFeedback.action(context)
+                        val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                        val releasedInside = up != null &&
+                            up.position.x in 0f..size.width.toFloat() &&
+                            up.position.y in 0f..size.height.toFloat()
+                        if (!releasedInside) {
+                            resetDownGuard.fired = false
+                        }
+                    }
+                }
         ) {
             Text(
                 text = stringResource(R.string.reset),
