@@ -7,11 +7,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
@@ -23,6 +27,8 @@ import java.util.concurrent.TimeUnit
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.parsers.ParserConfigurationException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * State of ECB exchange rates. [availableRates] retains cached rates across [Ready] and [Error]
@@ -66,24 +72,46 @@ class OkHttpEcbRatesFetcher(
         .build(),
     private val url: String = ECB_DAILY_RATES_URL
 ) : EcbRatesFetcher {
-    override suspend fun fetchDailyXml(): String {
+    override suspend fun fetchDailyXml(): String = suspendCancellableCoroutine { continuation ->
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/xml, text/xml;q=0.9, */*;q=0.8")
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IOException("HTTP ${response.code} fetching ECB rates")
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (continuation.isActive) {
+                    continuation.resumeWithException(e)
+                }
             }
-            val body = response.body
-            val source = body.source()
-            source.request(MAX_RESPONSE_BYTES + 1)
-            if (source.buffer.size > MAX_RESPONSE_BYTES) {
-                throw IOException("ECB response exceeded $MAX_RESPONSE_BYTES bytes")
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { res ->
+                    if (!continuation.isActive) return
+                    try {
+                        if (!res.isSuccessful) {
+                            throw IOException("HTTP ${res.code} fetching ECB rates")
+                        }
+                        val body = res.body
+                        val source = body.source()
+                        source.request(MAX_RESPONSE_BYTES + 1)
+                        if (source.buffer.size > MAX_RESPONSE_BYTES) {
+                            throw IOException("ECB response exceeded $MAX_RESPONSE_BYTES bytes")
+                        }
+                        val text = body.string()
+                        if (continuation.isActive) {
+                            continuation.resume(text)
+                        }
+                    } catch (e: Exception) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(e)
+                        }
+                    }
+                }
             }
-            return body.string()
-        }
+        })
     }
 
     companion object {

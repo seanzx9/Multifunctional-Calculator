@@ -17,6 +17,7 @@ import kotlin.math.cbrt as doubleCbrt
  */
 object ScientificCalculator {
     const val SCALE: Int = 16
+    const val MAX_EXPRESSION_LENGTH: Int = 1_000
     val ROUNDING_MODE: RoundingMode = RoundingMode.HALF_UP
     val MATH_CONTEXT: MathContext = MathContext.DECIMAL64
 
@@ -32,6 +33,7 @@ object ScientificCalculator {
     private const val MAX_EXP_ARGUMENT = 2300.0
     private const val MAX_INT_EXPONENT = 100_000L
     private const val MAX_SERIES_ITERATIONS = 200
+    private const val MAX_RECURSION_DEPTH = 128
 
     sealed interface EvalResult {
         data object Empty : EvalResult
@@ -47,7 +49,7 @@ object ScientificCalculator {
         var i = 0
         while (i < raw.length) {
             when (val ch = raw[i]) {
-                ',' -> Unit
+                ',', '\u00A0', '\u202F' -> Unit
                 '\u03C0' -> sb.append(PI.toPlainString())
                 'e' -> {
                     if (i + 1 < raw.length && raw[i + 1] == '^') {
@@ -79,6 +81,9 @@ object ScientificCalculator {
     fun evaluate(rawExpression: String): EvalResult {
         val trimmed = rawExpression.trim()
         if (trimmed.isEmpty()) return EvalResult.Empty
+        if (trimmed.length > MAX_EXPRESSION_LENGTH) {
+            return EvalResult.Error("Expression too long")
+        }
         return try {
             val canonical = formatExpression(trimmed)
             val value = evaluateCanonical(canonical)
@@ -136,6 +141,14 @@ object ScientificCalculator {
     private class Parser(private val str: String) {
         private var pos = -1
         private var ch = -1
+        private var depth = 0
+
+        private fun enterDepth() {
+            depth++
+            if (depth > MAX_RECURSION_DEPTH) {
+                throw IllegalArgumentException("Expression too complex")
+            }
+        }
 
         private fun nextChar() {
             ch = if (++pos < str.length) str[pos].code else -1
@@ -155,19 +168,24 @@ object ScientificCalculator {
             val x = parseExpression()
             while (ch == ' '.code) nextChar()
             if (pos < str.length) {
-                throw IllegalArgumentException("Unexpected: ${ch.toChar()}")
+                throw IllegalArgumentException("Invalid expression")
             }
             return x
         }
 
         private fun parseExpression(): BigDecimal {
-            var x = parseTerm()
-            while (true) {
-                when {
-                    eat('+'.code) -> x = x.add(parseTerm(), MATH_CONTEXT)
-                    eat('-'.code) -> x = x.subtract(parseTerm(), MATH_CONTEXT)
-                    else -> return x
+            enterDepth()
+            try {
+                var x = parseTerm()
+                while (true) {
+                    when {
+                        eat('+'.code) -> x = x.add(parseTerm(), MATH_CONTEXT)
+                        eat('-'.code) -> x = x.subtract(parseTerm(), MATH_CONTEXT)
+                        else -> return x
+                    }
                 }
+            } finally {
+                depth--
             }
         }
 
@@ -196,60 +214,64 @@ object ScientificCalculator {
         }
 
         private fun parseFactor(): BigDecimal {
-            if (eat('+'.code)) return parseFactor()
-            if (eat('-'.code)) return parseFactor().negate()
+            enterDepth()
+            try {
+                if (eat('+'.code)) return parseFactor()
+                if (eat('-'.code)) return parseFactor().negate()
 
-            var x: BigDecimal
-            val startPos = pos
+                var x: BigDecimal
+                val startPos = pos
 
-            if (eat('('.code)) {
-                x = parseExpression()
-                eat(')'.code)
-            } else if ((ch in '0'.code..'9'.code) || ch == '.'.code) {
-                while ((ch in '0'.code..'9'.code) || ch == '.'.code) nextChar()
-                val token = str.substring(startPos, pos)
-                x = try {
-                    BigDecimal(token)
-                } catch (e: NumberFormatException) {
-                    throw IllegalArgumentException("Invalid number: $token", e)
+                if (eat('('.code)) {
+                    x = parseExpression()
+                    eat(')'.code)
+                } else if ((ch in '0'.code..'9'.code) || ch == '.'.code) {
+                    while ((ch in '0'.code..'9'.code) || ch == '.'.code) nextChar()
+                    val token = str.substring(startPos, pos)
+                    x = try {
+                        BigDecimal(token)
+                    } catch (e: NumberFormatException) {
+                        throw IllegalArgumentException("Invalid expression", e)
+                    }
+                } else if (ch in 'a'.code..'z'.code) {
+                    while (ch in 'a'.code..'z'.code) nextChar()
+                    val func = str.substring(startPos, pos)
+                    val arg = parseFactor()
+                    x = when (func) {
+                        "sqrt" -> sqrt(arg)
+                        "cbrt" -> cbrt(arg)
+                        "log" -> log10(arg)
+                        "ln" -> ln(arg)
+                        "exp" -> exp(arg)
+                        "sin" -> sin(arg)
+                        "cos" -> cos(arg)
+                        "tan" -> tan(arg)
+                        "asin" -> inverseTrig(arg, ::asin)
+                        "acos" -> inverseTrig(arg, ::acos)
+                        "atan" -> BigDecimal.valueOf(atan(arg.toDouble()))
+                        else -> throw IllegalArgumentException("Invalid expression")
+                    }
+                } else {
+                    throw IllegalArgumentException("Invalid expression")
                 }
-            } else if (ch in 'a'.code..'z'.code) {
-                while (ch in 'a'.code..'z'.code) nextChar()
-                val func = str.substring(startPos, pos)
-                val arg = parseFactor()
-                x = when (func) {
-                    "sqrt" -> sqrt(arg)
-                    "cbrt" -> cbrt(arg)
-                    "log" -> log10(arg)
-                    "ln" -> ln(arg)
-                    "exp" -> exp(arg)
-                    "sin" -> sin(arg)
-                    "cos" -> cos(arg)
-                    "tan" -> tan(arg)
-                    "asin" -> inverseTrig(arg, ::asin)
-                    "acos" -> inverseTrig(arg, ::acos)
-                    "atan" -> BigDecimal.valueOf(atan(arg.toDouble()))
-                    else -> throw IllegalArgumentException("Unknown function: $func")
-                }
-            } else {
-                val unexpected = if (ch == -1) "end of expression" else ch.toChar().toString()
-                throw IllegalArgumentException("Unexpected: $unexpected")
-            }
 
-            while (true) {
-                x = when {
-                    eat('^'.code) -> pow(x, parseFactor())
-                    eat('E'.code) -> x.multiply(pow(BigDecimal.TEN, parseFactor()), MATH_CONTEXT)
-                    eat('k'.code) -> x.movePointRight(3)
-                    eat('M'.code) -> x.movePointRight(6)
-                    eat('G'.code) -> x.movePointRight(9)
-                    eat('T'.code) -> x.movePointRight(12)
-                    eat('m'.code) -> x.movePointLeft(3)
-                    eat('\u00B5'.code) -> x.movePointLeft(6)
-                    eat('n'.code) -> x.movePointLeft(9)
-                    eat('p'.code) -> x.movePointLeft(12)
-                    else -> return x
+                while (true) {
+                    x = when {
+                        eat('^'.code) -> pow(x, parseFactor())
+                        eat('E'.code) -> x.multiply(pow(BigDecimal.TEN, parseFactor()), MATH_CONTEXT)
+                        eat('k'.code) -> x.movePointRight(3)
+                        eat('M'.code) -> x.movePointRight(6)
+                        eat('G'.code) -> x.movePointRight(9)
+                        eat('T'.code) -> x.movePointRight(12)
+                        eat('m'.code) -> x.movePointLeft(3)
+                        eat('\u00B5'.code) -> x.movePointLeft(6)
+                        eat('n'.code) -> x.movePointLeft(9)
+                        eat('p'.code) -> x.movePointLeft(12)
+                        else -> return x
+                    }
                 }
+            } finally {
+                depth--
             }
         }
     }
@@ -262,7 +284,10 @@ object ScientificCalculator {
         var guess = if (initialDouble.isFinite() && initialDouble > 0.0) {
             BigDecimal.valueOf(initialDouble)
         } else {
-            BigDecimal.ONE.movePointRight((x.precision() - x.scale()) / 2)
+            val shift = ((x.precision().toLong() - x.scale().toLong()) / 2L)
+                .coerceIn(-1_000_000L, 1_000_000L)
+                .toInt()
+            BigDecimal.ONE.movePointRight(shift)
         }
         val two = BigDecimal.valueOf(2)
         val tolerance = BigDecimal("1E-30")
@@ -284,7 +309,10 @@ object ScientificCalculator {
         var guess = if (initialDouble.isFinite() && initialDouble > 0.0) {
             BigDecimal.valueOf(initialDouble)
         } else {
-            BigDecimal.ONE.movePointRight((x.precision() - x.scale()) / 3)
+            val shift = ((x.precision().toLong() - x.scale().toLong()) / 3L)
+                .coerceIn(-1_000_000L, 1_000_000L)
+                .toInt()
+            BigDecimal.ONE.movePointRight(shift)
         }
         val three = BigDecimal.valueOf(3)
         val tolerance = BigDecimal("1E-30")

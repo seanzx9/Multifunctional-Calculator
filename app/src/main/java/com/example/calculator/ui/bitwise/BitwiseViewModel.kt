@@ -57,11 +57,11 @@ class BitwiseViewModel(
     )
     val uiState: StateFlow<BitwiseUiState> = _uiState.asStateFlow()
 
-    fun onInput1Changed(value: String) = update(input1 = value)
+    fun onInput1Changed(value: String) = update(input1 = value.take(MAX_INPUT_LENGTH))
 
     fun onBase1Changed(base: NumberBase) = update(base1 = base)
 
-    fun onInput2Changed(value: String) = update(input2 = value)
+    fun onInput2Changed(value: String) = update(input2 = value.take(MAX_INPUT_LENGTH))
 
     fun onBase2Changed(base: NumberBase) = update(base2 = base)
 
@@ -144,5 +144,6 @@ class BitwiseViewModel(
         const val KEY_BASE2 = "bitwise_base2"
         const val KEY_OP = "bitwise_op"
         const val KEY_TWOS_COMP = "bitwise_twos_comp"
+        const val MAX_INPUT_LENGTH = 128
     }
 }

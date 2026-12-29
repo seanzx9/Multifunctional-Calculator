@@ -37,7 +37,8 @@ object NumberCursorMapper {
     fun cursorForDigitsAfter(
         formattedText: String,
         digitsAfter: Int,
-        preferBeforeDecimal: Boolean = false
+        preferBeforeDecimal: Boolean = false,
+        decimalSeparator: Char = '.'
     ): Int {
         val minIdx = firstEditableIndex(formattedText)
         val maxIdx = lastEditableIndex(formattedText)
@@ -54,7 +55,7 @@ object NumberCursorMapper {
                 }
             }
         }
-        if (preferBeforeDecimal && landing > 0 && formattedText[landing - 1] == '.') {
+        if (preferBeforeDecimal && landing > 0 && formattedText[landing - 1] == decimalSeparator) {
             landing--
         }
         return landing.coerceIn(minIdx, maxIdx)

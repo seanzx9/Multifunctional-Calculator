@@ -139,6 +139,54 @@ class BitwiseAndConvertViewModelTest {
             assertEquals("EUR", vm.uiState.value.toUnit.currencyCode)
         }
 
+    @Test
+    fun convertViewModel_mapsCachedReadyToLoadingAndErrorStatesAndCapsInput() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeRepo = FakeCurrencyRatesRepository()
+            val vm = ConvertViewModel(fakeRepo, SavedStateHandle()) { Locale.US }
+            advanceUntilIdle()
+
+            vm.onCategorySelected(Category.CURRENCY)
+            fakeRepo.emitState(
+                CurrencyRatesState.Ready(
+                    rates = mapOf("USD" to BigDecimal("1.08")),
+                    isFromCache = true
+                )
+            )
+            advanceUntilIdle()
+            assertEquals(CurrencyStatus.LOADING, vm.uiState.value.currencyStatus)
+
+            fakeRepo.emitState(
+                CurrencyRatesState.Error(
+                    message = "No network",
+                    cachedRates = mapOf("USD" to BigDecimal("1.08"))
+                )
+            )
+            advanceUntilIdle()
+            assertEquals(CurrencyStatus.CACHED_OFFLINE, vm.uiState.value.currencyStatus)
+
+            fakeRepo.emitState(
+                CurrencyRatesState.Error(
+                    message = "No network",
+                    cachedRates = emptyMap()
+                )
+            )
+            advanceUntilIdle()
+            assertEquals(CurrencyStatus.UNAVAILABLE, vm.uiState.value.currencyStatus)
+
+            vm.onInput1Changed("1".repeat(60))
+            assertEquals(32, vm.uiState.value.input1.length)
+        }
+
+    @Test
+    fun bitwiseViewModel_capsOperandInputLength() {
+        val vm = BitwiseViewModel(SavedStateHandle()) { Locale.US }
+        vm.onInput1Changed("1".repeat(200))
+        vm.onInput2Changed("0".repeat(200))
+        assertEquals(128, vm.uiState.value.input1.length)
+        assertEquals(128, vm.uiState.value.input2.length)
+    }
+
     private class FakeCurrencyRatesRepository : CurrencyRatesRepository {
         private val _state = MutableStateFlow<CurrencyRatesState>(CurrencyRatesState.Loading)
         override val state: StateFlow<CurrencyRatesState> = _state
@@ -146,6 +194,9 @@ class BitwiseAndConvertViewModelTest {
         override suspend fun refresh() = Unit
         fun emitRates(rates: Map<String, BigDecimal>) {
             _state.value = CurrencyRatesState.Ready(rates, isFromCache = false)
+        }
+        fun emitState(next: CurrencyRatesState) {
+            _state.value = next
         }
     }
 }

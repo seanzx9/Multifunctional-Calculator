@@ -2,6 +2,7 @@ package com.example.calculator.domain.common
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -28,6 +29,20 @@ object CurrencyInputParser {
     fun centsToBigDecimal(cents: Long): BigDecimal =
         BigDecimal.valueOf(cents).divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP)
 
+    fun formatAmount(amount: BigDecimal, locale: Locale = Locale.US): String {
+        val formatter = NumberFormat.getCurrencyInstance(locale).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
+        return formatter.format(amount)
+    }
+
     fun formatCents(cents: Long, locale: Locale = Locale.US): String =
-        NumberFormat.getCurrencyInstance(locale).format(centsToBigDecimal(cents))
+        formatAmount(centsToBigDecimal(cents), locale)
+
+    fun currencySymbol(locale: Locale = Locale.getDefault()): String =
+        DecimalFormatSymbols.getInstance(locale).currencySymbol.ifBlank { "$" }
+
+    fun decimalSeparator(locale: Locale = Locale.getDefault()): Char =
+        DecimalFormatSymbols.getInstance(locale).monetaryDecimalSeparator
 }

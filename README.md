@@ -135,14 +135,28 @@ app/src/main/java/com/example/calculator/
 
 ## Build & Verification
 
+On Windows PowerShell, point `JAVA_HOME` to Android Studio's JBR and `ANDROID_HOME` to the local
+Android SDK before running `.\gradlew.bat`:
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+```
+
 Run from the repository root (use `./gradlew` on macOS/Linux):
 
 ```powershell
 # Assemble debug APK
 .\gradlew.bat :app:assembleDebug
 
+# Assemble release APK (verifies R8 minification and resource shrinking)
+.\gradlew.bat :app:assembleRelease
+
 # Run JVM unit tests (app/src/test/)
 .\gradlew.bat :app:testDebugUnitTest
+
+# Run Compose UI and instrumented tests on a connected device/emulator
+.\gradlew.bat :app:connectedDebugAndroidTest
 
 # Run Android Lint
 .\gradlew.bat :app:lintDebug

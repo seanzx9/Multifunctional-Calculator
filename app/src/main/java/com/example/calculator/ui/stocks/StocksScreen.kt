@@ -33,8 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -58,6 +61,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.calculator.R
+import com.example.calculator.domain.common.CurrencyInputParser
 import com.example.calculator.domain.stocks.StockDomainCalculator.Direction
 import com.example.calculator.ui.common.GroupingOutputTransformation
 import com.example.calculator.ui.common.PlatformFeedback
@@ -101,7 +105,9 @@ fun StocksScreen(
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val resetDownGuard = remember { object { var fired = false } }
-    val locale = remember { Locale.getDefault() }
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) { configuration.locales[0] ?: Locale.getDefault() }
+    val decimalSeparator = remember(locale) { CurrencyInputParser.decimalSeparator(locale) }
     val quantityTransformation = remember(locale) { GroupingOutputTransformation(locale) }
     val quantityFieldState = rememberFormattedNumberFieldState(state.quantityText)
     val originalFieldState = rememberFormattedNumberFieldState(state.originalText)
@@ -226,7 +232,8 @@ fun StocksScreen(
             val currentQuantityText by rememberUpdatedState(state.quantityText)
             val currentOnQuantityChanged by rememberUpdatedState(onQuantityChanged)
             val currentLockQty by rememberUpdatedState(lockQtyCursor)
-            LaunchedEffect(state.quantityText, lockQtyCursor) {
+            var quantityEditTick by remember { mutableIntStateOf(0) }
+            LaunchedEffect(state.quantityText, lockQtyCursor, quantityEditTick) {
                 val target = quantityFieldState.valueFor(
                     text = state.quantityText,
                     lockCursorToEnd = lockQtyCursor
@@ -253,6 +260,7 @@ fun StocksScreen(
                     )
                     if (newText != null) {
                         currentOnQuantityChanged(newText)
+                        quantityEditTick++
                     } else {
                         val clamped = quantityFieldState.valueFor(
                             text = currentQuantityText,
@@ -298,13 +306,15 @@ fun StocksScreen(
             OutlinedTextField(
                 value = originalFieldState.valueFor(
                     text = state.originalText,
-                    lockCursorToEnd = lockOrigCursor
+                    lockCursorToEnd = lockOrigCursor,
+                    decimalSeparator = decimalSeparator
                 ),
                 onValueChange = { updated ->
                     originalFieldState.onValueChange(
                         currentText = state.originalText,
                         updated = updated,
-                        lockCursorToEnd = lockOrigCursor
+                        lockCursorToEnd = lockOrigCursor,
+                        decimalSeparator = decimalSeparator
                     )?.let(onOriginalPriceChanged)
                 },
                 label = { Text(stringResource(R.string.original_value)) },
@@ -338,13 +348,15 @@ fun StocksScreen(
             OutlinedTextField(
                 value = newFieldState.valueFor(
                     text = state.newText,
-                    lockCursorToEnd = lockNewCursor
+                    lockCursorToEnd = lockNewCursor,
+                    decimalSeparator = decimalSeparator
                 ),
                 onValueChange = { updated ->
                     newFieldState.onValueChange(
                         currentText = state.newText,
                         updated = updated,
-                        lockCursorToEnd = lockNewCursor
+                        lockCursorToEnd = lockNewCursor,
+                        decimalSeparator = decimalSeparator
                     )?.let(onNewPriceChanged)
                 },
                 label = { Text(stringResource(R.string.new_value)) },

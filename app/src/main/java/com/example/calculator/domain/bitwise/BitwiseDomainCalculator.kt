@@ -55,11 +55,19 @@ object BitwiseDomainCalculator {
 
             when (base) {
                 NumberBase.DEC -> {
-                    val value = cleaned.toLong()
-                    if (!twosComplement && value < 0) {
-                        return EvalResult.Error("Negative value requires Two's Complement")
+                    val value = if (twosComplement) {
+                        cleaned.toLong()
+                    } else {
+                        if (cleaned.startsWith("-")) {
+                            return EvalResult.Error("Negative value requires Two's Complement")
+                        }
+                        java.lang.Long.parseUnsignedLong(cleaned)
                     }
-                    decimal = nf.format(value)
+                    decimal = if (twosComplement) {
+                        nf.format(value)
+                    } else {
+                        formatUnsignedDecimal(value, nf)
+                    }
                     binary = formatSignedBinary(value, twosComplement)
                     hex = formatSignedHex(value, twosComplement)
                 }
@@ -98,10 +106,10 @@ object BitwiseDomainCalculator {
                 groupedBinary = groupBinary(binary),
                 groupedHex = groupHex(hex)
             )
-        } catch (e: NumberFormatException) {
-            EvalResult.Error(e.message ?: "Invalid number")
+        } catch (_: NumberFormatException) {
+            EvalResult.Error(INVALID_64_BIT_MESSAGE)
         } catch (e: IllegalArgumentException) {
-            EvalResult.Error(e.message ?: "Invalid input")
+            EvalResult.Error(e.message ?: INVALID_64_BIT_MESSAGE)
         }
     }
 
@@ -166,10 +174,10 @@ object BitwiseDomainCalculator {
             )
         } catch (e: ArithmeticException) {
             EvalResult.Error(e.message ?: "Math error")
-        } catch (e: NumberFormatException) {
-            EvalResult.Error(e.message ?: "Invalid number")
+        } catch (_: NumberFormatException) {
+            EvalResult.Error(INVALID_64_BIT_MESSAGE)
         } catch (e: IllegalArgumentException) {
-            EvalResult.Error(e.message ?: "Invalid input")
+            EvalResult.Error(e.message ?: INVALID_64_BIT_MESSAGE)
         }
     }
 
@@ -208,11 +216,14 @@ object BitwiseDomainCalculator {
     private fun parseOperand(cleaned: String, base: NumberBase, twosComplement: Boolean): Long =
         when (base) {
             NumberBase.DEC -> {
-                val value = cleaned.toLong()
-                require(twosComplement || value >= 0) {
-                    "Negative value requires Two's Complement"
+                if (twosComplement) {
+                    cleaned.toLong()
+                } else {
+                    require(!cleaned.startsWith("-")) {
+                        "Negative value requires Two's Complement"
+                    }
+                    java.lang.Long.parseUnsignedLong(cleaned)
                 }
-                value
             }
             NumberBase.BIN -> {
                 validateBinary(cleaned)
@@ -273,6 +284,8 @@ object BitwiseDomainCalculator {
             nf.format(big)
         }
     }
+
+    private const val INVALID_64_BIT_MESSAGE = "Enter a valid 64-bit integer for the selected base"
 
     private fun requireShiftAmount(shift: Long) {
         require(shift in 0L..63L) {

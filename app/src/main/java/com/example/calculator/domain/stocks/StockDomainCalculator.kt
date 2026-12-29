@@ -1,10 +1,10 @@
 package com.example.calculator.domain.stocks
 
+import com.example.calculator.domain.common.CurrencyInputParser
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
-import java.text.NumberFormat
 import java.util.Locale
 
 /**
@@ -40,10 +40,10 @@ object StockDomainCalculator {
             }
 
         fun formatAbsChange(locale: Locale = Locale.US): String =
-            NumberFormat.getCurrencyInstance(locale).format(absChange)
+            CurrencyInputParser.formatAmount(absChange, locale)
 
         fun formatAbsPerShareChange(locale: Locale = Locale.US): String =
-            NumberFormat.getCurrencyInstance(locale).format(absPerShareChange)
+            CurrencyInputParser.formatAmount(absPerShareChange, locale)
 
         fun formatAbsPercent(locale: Locale = Locale.US): String {
             val df = DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(locale))

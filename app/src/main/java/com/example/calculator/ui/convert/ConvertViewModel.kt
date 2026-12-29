@@ -238,7 +238,7 @@ class ConvertViewModel(
             when (val rs = latestRatesState) {
                 CurrencyRatesState.Loading -> CurrencyStatus.LOADING
                 is CurrencyRatesState.Ready ->
-                    if (rs.isFromCache) CurrencyStatus.CACHED_OFFLINE else CurrencyStatus.LIVE
+                    if (rs.isFromCache) CurrencyStatus.LOADING else CurrencyStatus.LIVE
                 is CurrencyRatesState.Error ->
                     if (rs.cachedRates.isNotEmpty()) CurrencyStatus.CACHED_OFFLINE else CurrencyStatus.UNAVAILABLE
             }
@@ -259,9 +259,10 @@ class ConvertViewModel(
     private fun sanitizeNumericInput(raw: String): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ""
-        val sb = StringBuilder(trimmed.length)
+        val sb = StringBuilder(trimmed.length.coerceAtMost(MAX_INPUT_LENGTH))
         var hasDot = false
         for (i in trimmed.indices) {
+            if (sb.length >= MAX_INPUT_LENGTH) break
             val ch = trimmed[i]
             when {
                 ch.isDigit() -> sb.append(ch)
@@ -295,5 +296,6 @@ class ConvertViewModel(
         const val KEY_TO_UNIT = "convert_to_unit"
         const val KEY_ACTIVE_VALUE = "convert_active_value"
         const val KEY_ACTIVE_INPUT = "convert_active_input"
+        const val MAX_INPUT_LENGTH = 32
     }
 }

@@ -67,10 +67,28 @@ class BasicViewModelTest {
             vm.onEqualsPressed()
             advanceUntilIdle()
             assertTrue(vm.uiState.value.isError)
+            assertEquals("Division by zero", vm.uiState.value.errorReason)
             vm.onDisplayTapped()
             assertFalse(vm.uiState.value.isError)
+            assertEquals(null, vm.uiState.value.errorReason)
             assertEquals("", vm.uiState.value.expression)
         }
+
+    @Test
+    fun basicViewModel_capsExpressionLength() = runTest(mainDispatcherRule.dispatcher) {
+        val handle = SavedStateHandle()
+        val vm = BasicViewModel(
+            historyRepository = FakeHistoryRepository(),
+            savedStateHandle = handle,
+            computationDispatcher = mainDispatcherRule.dispatcher
+        )
+
+        val maxLen = com.example.calculator.domain.basic.ScientificCalculator.MAX_EXPRESSION_LENGTH
+        repeat(maxLen + 20) {
+            vm.onTokenPressed("1", TokenType.DIGIT)
+        }
+        assertEquals(maxLen, vm.uiState.value.expression.length)
+    }
 
     @Test
     fun basicViewModel_supportsTapSelectionMidExpressionEditsAndUnSolve() =

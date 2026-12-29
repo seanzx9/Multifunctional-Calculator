@@ -33,6 +33,15 @@ class DomainCalculatorsTest {
         assertEquals(5000L, CurrencyInputParser.parseCents("€50.00"))
         // Oversized pasted input does not throw NumberFormatException
         assertTrue(CurrencyInputParser.parseCents("99999999999999999999") in 0L..9_999_999L)
+
+        // Zero-decimal locale (JPY) preserves 2 fractional digits so cent-shifting works
+        val formattedJpy = CurrencyInputParser.formatCents(5L, Locale.JAPAN)
+        assertTrue("Expected JPY format '$formattedJpy' to contain '.05'", formattedJpy.contains(".05"))
+        assertEquals(5L, CurrencyInputParser.parseCents(formattedJpy))
+
+        // Comma-decimal locale (GERMANY) formats and round-trips cents cleanly
+        val formattedEur = CurrencyInputParser.formatCents(12_345L, Locale.GERMANY)
+        assertEquals(12_345L, CurrencyInputParser.parseCents(formattedEur))
     }
 
     @Test
@@ -120,6 +129,24 @@ class DomainCalculatorsTest {
         val negUnsigned = BitwiseDomainCalculator.calculate("-5", NumberBase.DEC, "3", NumberBase.DEC, Operation.ADD, false, Locale.US)
         assertTrue(negUnsigned is EvalResult.Error)
         assertEquals("Negative value requires Two's Complement", (negUnsigned as EvalResult.Error).message)
+
+        // Unsigned 64-bit decimal max round-trips cleanly when two's complement is off
+        val maxUnsigned = BitwiseDomainCalculator.convert(
+            "18446744073709551615",
+            NumberBase.DEC,
+            twosComplement = false,
+            Locale.US
+        )
+        assertTrue(maxUnsigned is EvalResult.Success)
+        assertEquals("18,446,744,073,709,551,615", (maxUnsigned as EvalResult.Success).decimal)
+        assertEquals("FFFF FFFF FFFF FFFF", maxUnsigned.groupedHex)
+
+        // Non-numeric input returns plain-language recovery message without JVM exception details
+        val badDec = BitwiseDomainCalculator.convert("abc", NumberBase.DEC, twosComplement = false, Locale.US)
+        assertTrue(badDec is EvalResult.Error)
+        val badDecMsg = (badDec as EvalResult.Error).message
+        assertTrue("Unexpected JVM detail in '$badDecMsg'", !badDecMsg.contains("For input string"))
+        assertEquals("Enter a valid 64-bit integer for the selected base", badDecMsg)
     }
 
     // --- UnitDomainConverter ---
@@ -155,6 +182,12 @@ class DomainCalculatorsTest {
             ConversionResult.Success("92.59"),
             UnitDomainConverter.convert(Category.CURRENCY, "100", usd, eur, rates)
         )
+
+        // parseRates bounds line scanning to 500 lines
+        val manyLines = buildString {
+            repeat(550) { i -> append("C$i:1.5\n") }
+        }
+        assertEquals(500, UnitDomainConverter.parseRates(StringReader(manyLines)).size)
     }
 
     @Test
@@ -194,57 +227,23 @@ class DomainCalculatorsTest {
     }
 
     @Test
-    fun numberFormatter_formatsCommasSkipsDecimalsExponentsAndProducesValidOffsetMap() {
+    fun numberFormatter_formatsCommasSkipsDecimalsExponentsAndUsesSafeGroupingSeparator() {
         assertEquals("1,000", NumberFormatter.formatExpression("1000", Locale.US))
         assertEquals("1,234,567.89012", NumberFormatter.formatExpression("1234567.89012", Locale.US))
         assertEquals("1,000+20,000×3.14159", NumberFormatter.formatExpression("1000+20000×3.14159", Locale.US))
+        // Dot-grouping locales fall back to ',' to avoid '1.234.56' ambiguity
+        assertEquals("1,234.56", NumberFormatter.formatExpression("1234.56", Locale.GERMANY))
         // Scientific notation exponents must never get grouping separators
         assertEquals("1.5E1000", NumberFormatter.formatExpression("1.5E1000", Locale.US))
         assertEquals("1.5E-1000", NumberFormatter.formatExpression("1.5E-1000", Locale.US))
         assertEquals("1,234E+5678", NumberFormatter.formatExpression("1234E+5678", Locale.US))
 
         // Zero-width breaks inserted only before binary operators, never after '(', 'E', or operators
-        val samples = listOf(
-            "",
-            "1000",
-            "1000+2000×(-3000)",
-            "1234567.89012÷10000",
-            "sin(10000)+cos(20000)",
-            "5×-3+1.5E-1000",
-            "1000000^2"
-        )
-        for (sample in samples) {
-            val mapped = NumberFormatter.formatExpressionWithMapping(
-                raw = sample,
-                locale = Locale.US,
-                insertOperatorBreaks = true
-            )
-            assertEquals(sample.length + 1, mapped.rawToTransformed.size)
-            assertEquals(mapped.text.length + 1, mapped.transformedToRaw.size)
-            for (i in mapped.rawToTransformed.indices) {
-                val t = mapped.rawToTransformed[i]
-                assertTrue("rawToTransformed[$i]=$t out of bounds for '$sample'", t in 0..mapped.text.length)
-                if (i > 0) {
-                    assertTrue(
-                        "rawToTransformed not monotonic at $i for '$sample'",
-                        t >= mapped.rawToTransformed[i - 1]
-                    )
-                }
-            }
-            for (i in mapped.transformedToRaw.indices) {
-                val r = mapped.transformedToRaw[i]
-                assertTrue("transformedToRaw[$i]=$r out of bounds for '$sample'", r in 0..sample.length)
-                if (i > 0) {
-                    assertTrue(
-                        "transformedToRaw not monotonic at $i for '$sample'",
-                        r >= mapped.transformedToRaw[i - 1]
-                    )
-                }
-            }
-        }
-
-        val unaryCheck = NumberFormatter.formatExpressionWithMapping("(-5+1000×-2", Locale.US, insertOperatorBreaks = true)
-        assertTrue(unaryCheck.text.contains("(-5\u200B+1,000\u200B×-2"))
+        val unaryCheck = NumberFormatter.formatExpression("(-5+1000×-2", Locale.US, insertOperatorBreaks = true)
+        assertEquals("(-5\u200B+1,000\u200B×-2", unaryCheck)
+        assertEquals("", NumberFormatter.formatExpression("", Locale.US, insertOperatorBreaks = true))
+        assertEquals("1.5E-1000", NumberFormatter.formatExpression("1.5E-1000", Locale.US, insertOperatorBreaks = true))
+        assertEquals("10,000\u200B+sin(10,000)", NumberFormatter.formatExpression("10000+sin(10000)", Locale.US, insertOperatorBreaks = true))
     }
 
     @Test

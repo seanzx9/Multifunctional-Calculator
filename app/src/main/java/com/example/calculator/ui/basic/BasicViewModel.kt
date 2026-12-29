@@ -29,12 +29,10 @@ data class BasicUiState(
     val isSecondMode: Boolean = false,
     val isSolved: Boolean = false,
     val isError: Boolean = false,
+    val errorReason: String? = null,
     val history: List<HistoryEntry> = emptyList(),
     val isHistorySheetVisible: Boolean = false
-) {
-    val cursor: Int
-        get() = selectionEnd
-}
+)
 
 /**
  * State holder for the scientific calculator screen. Persists expression, selection, and mode
@@ -62,13 +60,15 @@ class BasicViewModel(
             .coerceIn(0, expr.length)
         val end = (savedStateHandle.get<Int>(KEY_SELECTION_END) ?: legacyCursor)
             .coerceIn(0, expr.length)
+        val isError = savedStateHandle.get<Boolean>(KEY_ERROR) ?: false
         return BasicUiState(
             expression = expr,
             selectionStart = start,
             selectionEnd = end,
             isSecondMode = savedStateHandle.get<Boolean>(KEY_SECOND_MODE) ?: false,
             isSolved = savedStateHandle.get<Boolean>(KEY_SOLVED) ?: false,
-            isError = savedStateHandle.get<Boolean>(KEY_ERROR) ?: false,
+            isError = isError,
+            errorReason = if (isError) savedStateHandle.get<String>(KEY_ERROR_REASON) else null,
             history = historyRepository.history.value
         )
     }
@@ -97,6 +97,7 @@ class BasicViewModel(
             wasError = current.isError,
             lastAnswer = current.history.firstOrNull()?.answer
         )
+        if (edited.text.length > ScientificCalculator.MAX_EXPRESSION_LENGTH) return
         val nextSecondMode = !exitSecondMode && current.isSecondMode
         applyEdit(
             expression = edited.text,
@@ -104,6 +105,7 @@ class BasicViewModel(
             selectionEnd = edited.cursor,
             isSolved = false,
             isError = false,
+            errorReason = null,
             isSecondMode = nextSecondMode
         )
         schedulePendingEvaluation(edited.text)
@@ -124,6 +126,7 @@ class BasicViewModel(
             selectionEnd = edited.cursor,
             isSolved = false,
             isError = false,
+            errorReason = null,
             isSecondMode = current.isSecondMode
         )
         schedulePendingEvaluation(edited.text)
@@ -138,6 +141,7 @@ class BasicViewModel(
             selectionEnd = 0,
             isSolved = false,
             isError = false,
+            errorReason = null,
             isSecondMode = _uiState.value.isSecondMode,
             pendingResult = ""
         )
@@ -204,6 +208,7 @@ class BasicViewModel(
                         selectionEnd = eval.formatted.length,
                         isSolved = true,
                         isError = false,
+                        errorReason = null,
                         isSecondMode = false,
                         pendingResult = ""
                     )
@@ -216,6 +221,7 @@ class BasicViewModel(
                         selectionEnd = 0,
                         isSolved = true,
                         isError = true,
+                        errorReason = eval.reason,
                         isSecondMode = false,
                         pendingResult = ""
                     )
@@ -276,6 +282,7 @@ class BasicViewModel(
         selectionEnd: Int,
         isSolved: Boolean,
         isError: Boolean,
+        errorReason: String?,
         isSecondMode: Boolean,
         pendingResult: String? = null
     ) {
@@ -287,6 +294,7 @@ class BasicViewModel(
         savedStateHandle[KEY_CURSOR] = safeEnd
         savedStateHandle[KEY_SOLVED] = isSolved
         savedStateHandle[KEY_ERROR] = isError
+        savedStateHandle[KEY_ERROR_REASON] = errorReason
         savedStateHandle[KEY_SECOND_MODE] = isSecondMode
         _uiState.update { cur ->
             cur.copy(
@@ -295,6 +303,7 @@ class BasicViewModel(
                 selectionEnd = safeEnd,
                 isSolved = isSolved,
                 isError = isError,
+                errorReason = errorReason,
                 isSecondMode = isSecondMode,
                 pendingResult = pendingResult ?: cur.pendingResult
             )
@@ -308,6 +317,7 @@ class BasicViewModel(
         const val KEY_SELECTION_END = "basic_selection_end"
         const val KEY_SOLVED = "basic_solved"
         const val KEY_ERROR = "basic_error"
+        const val KEY_ERROR_REASON = "basic_error_reason"
         const val KEY_SECOND_MODE = "basic_second_mode"
     }
 }

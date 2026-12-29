@@ -52,6 +52,41 @@ class RepositoriesTest {
     }
 
     @Test
+    fun fileHistoryRepository_addBeforeLoadPreservesExistingEntries() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val file = File(tempFolder.root, "history.txt")
+        file.writeText("7×8=56\n2+2=4\n")
+
+        val repo = FileHistoryRepository(file, ioDispatcher = dispatcher, maxEntries = 10)
+        repo.add("9+1", "10")
+
+        assertEquals(listOf("9+1", "7×8", "2+2"), repo.history.value.map { it.expression })
+        val reloaded = FileHistoryRepository(file, ioDispatcher = dispatcher, maxEntries = 10)
+        reloaded.load()
+        assertEquals(listOf("9+1", "7×8", "2+2"), reloaded.history.value.map { it.expression })
+    }
+
+    @Test
+    fun fileHistoryRepository_loadBoundsMalformedLineScanAndLength() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val file = File(tempFolder.root, "history.txt")
+        val content = buildString {
+            repeat(250) { append("MALFORMED_LINE\n") }
+            append("1+1=2\n")
+        }
+        file.writeText(content)
+
+        val repo = FileHistoryRepository(file, ioDispatcher = dispatcher, maxEntries = 5)
+        repo.load()
+        assertTrue(repo.history.value.isEmpty())
+
+        val oversizedLine = "1".repeat(3_000) + "=1\n2+3=5\n"
+        file.writeText(oversizedLine)
+        repo.load()
+        assertEquals(listOf("2+3"), repo.history.value.map { it.expression })
+    }
+
+    @Test
     fun ecbCurrencyRatesRepository_fetchesCachesAndFallsBackOnOfflineError() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val cacheFile = File(tempFolder.root, "rates.txt")

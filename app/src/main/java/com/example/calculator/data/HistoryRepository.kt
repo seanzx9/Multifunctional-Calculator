@@ -41,6 +41,7 @@ class FileHistoryRepository(
 ) : HistoryRepository {
 
     private val mutex = Mutex()
+    private var isLoaded = false
     private val idGenerator = AtomicLong(1L)
     private val _history = MutableStateFlow<List<HistoryEntry>>(emptyList())
     override val history: StateFlow<List<HistoryEntry>> = _history.asStateFlow()
@@ -49,6 +50,7 @@ class FileHistoryRepository(
         withContext(ioDispatcher) {
             mutex.withLock {
                 _history.value = readEntriesFromDisk()
+                isLoaded = true
             }
         }
     }
@@ -60,6 +62,10 @@ class FileHistoryRepository(
 
         withContext(ioDispatcher) {
             mutex.withLock {
+                if (!isLoaded) {
+                    _history.value = readEntriesFromDisk()
+                    isLoaded = true
+                }
                 val entry = HistoryEntry(
                     id = idGenerator.getAndIncrement(),
                     expression = cleanExpr,
@@ -77,15 +83,18 @@ class FileHistoryRepository(
             mutex.withLock {
                 writeEntriesToDisk(emptyList())
                 _history.value = emptyList()
+                isLoaded = true
             }
         }
     }
 
     private fun readEntriesFromDisk(): List<HistoryEntry> {
         if (!historyFile.exists()) return emptyList()
+        val maxScanLines = maxOf(maxEntries * 4, 200)
         return try {
             historyFile.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                lines.mapNotNull { line ->
+                lines.take(maxScanLines).mapNotNull { line ->
+                    if (line.length > MAX_LINE_LENGTH) return@mapNotNull null
                     val eqIndex = line.lastIndexOf('=')
                     if (eqIndex <= 0 || eqIndex >= line.lastIndex) {
                         null
@@ -127,5 +136,9 @@ class FileHistoryRepository(
             tmpFile.delete()
             onIoError("Failed to save calculation history", e)
         }
+    }
+
+    private companion object {
+        const val MAX_LINE_LENGTH = 2_048
     }
 }

@@ -1,8 +1,8 @@
 package com.example.calculator.domain.tips
 
+import com.example.calculator.domain.common.CurrencyInputParser
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.NumberFormat
 import java.util.Locale
 
 /**
@@ -37,10 +37,10 @@ object TipDomainCalculator {
         val tipPerPerson: BigDecimal
     ) {
         fun formatTotal(locale: Locale = Locale.US): String =
-            NumberFormat.getCurrencyInstance(locale).format(totalPerPerson)
+            CurrencyInputParser.formatAmount(totalPerPerson, locale)
 
         fun formatTip(locale: Locale = Locale.US): String =
-            NumberFormat.getCurrencyInstance(locale).format(tipPerPerson)
+            CurrencyInputParser.formatAmount(tipPerPerson, locale)
     }
 
     data class AdvancedResult(
@@ -50,16 +50,16 @@ object TipDomainCalculator {
         val grandTotal: BigDecimal
     ) {
         fun formatTotalPerPerson(locale: Locale = Locale.US): String =
-            NumberFormat.getCurrencyInstance(locale).format(totalPerPerson)
+            CurrencyInputParser.formatAmount(totalPerPerson, locale)
 
         fun formatTipPerPerson(locale: Locale = Locale.US): String =
-            NumberFormat.getCurrencyInstance(locale).format(tipPerPerson)
+            CurrencyInputParser.formatAmount(tipPerPerson, locale)
 
         fun formatChargesTotal(locale: Locale = Locale.US): String =
-            NumberFormat.getCurrencyInstance(locale).format(chargesTotal)
+            CurrencyInputParser.formatAmount(chargesTotal, locale)
 
         fun formatGrandTotal(locale: Locale = Locale.US): String =
-            NumberFormat.getCurrencyInstance(locale).format(grandTotal)
+            CurrencyInputParser.formatAmount(grandTotal, locale)
     }
 
     fun calculate(bill: BigDecimal, tipPercent: BigDecimal, splitCount: Int): Result {

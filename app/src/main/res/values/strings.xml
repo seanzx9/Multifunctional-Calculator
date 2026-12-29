@@ -128,6 +128,11 @@
     <string name="no_history">No calculations yet</string>
     <string name="history_title">History</string>
     <string name="clear_history">Clear</string>
+    <string name="cancel">Cancel</string>
+    <string name="clear_history_confirm_title">Clear history?</string>
+    <string name="clear_history_confirm_message">This removes all saved calculations.</string>
+    <string name="error_tap_to_clear">%1$s — tap to clear</string>
+    <string name="error_tap_to_clear_generic">Tap to clear</string>
     <string name="percent_change">Percent change</string>
     <string name="decrease_tip">Decrease tip percent</string>
     <string name="increase_tip">Increase tip percent</string>
@@ -136,8 +141,8 @@
     <string name="from_unit">From unit</string>
     <string name="to_unit">To unit</string>
     <string name="currency_rates_loading">Updating currency rates…</string>
-    <string name="currency_rates_offline">Offline — currency rates unavailable</string>
-    <string name="currency_rates_cached">Offline — using saved rates</string>
+    <string name="currency_rates_offline">Could not load currency rates. Check connection and retry.</string>
+    <string name="currency_rates_cached">Using saved rates — tap Retry to update</string>
     <string name="retry">Retry</string>
 
     <!-- Accessibility labels -->
@@ -145,6 +150,7 @@
     <string name="a11y_copy_display">Copy display value</string>
     <string name="a11y_clear_value">Clear value</string>
     <string name="a11y_remove_charge">Remove charge</string>
+    <string name="a11y_charge_value">%1$s value</string>
     <string name="a11y_charge_type_amount">Dollar amount</string>
     <string name="a11y_charge_type_percent">Percentage</string>
     <string name="a11y_toggle_charge_type">Toggle dollar or percent, currently %1$s</string>

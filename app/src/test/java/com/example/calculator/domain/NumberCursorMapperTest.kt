@@ -64,5 +64,16 @@ class NumberCursorMapperTest {
 
         // Select-all replacement yields digitsAfter=0 -> end of numeric run
         assertEquals(5, NumberCursorMapper.cursorForDigitsAfter("$0.05", 0))
+
+        // Custom decimal separator (comma) in European currency format
+        assertEquals(
+            3,
+            NumberCursorMapper.cursorForDigitsAfter(
+                formattedText = "100,00 €",
+                digitsAfter = 2,
+                preferBeforeDecimal = true,
+                decimalSeparator = ','
+            )
+        )
     }
 }

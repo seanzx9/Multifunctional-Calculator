@@ -33,7 +33,6 @@ object PlatformFeedback {
 
     private class HapticEngine(
         val vibrator: Vibrator,
-        val hasAmplitudeControl: Boolean,
         val tapEffect: VibrationEffect,
         val confirmEffect: VibrationEffect,
         val actionEffect: VibrationEffect,
@@ -142,7 +141,6 @@ object PlatformFeedback {
 
             return HapticEngine(
                 vibrator = vibrator,
-                hasAmplitudeControl = hasAmp,
                 tapEffect = tapEffect,
                 confirmEffect = confirmEffect,
                 actionEffect = actionEffect,

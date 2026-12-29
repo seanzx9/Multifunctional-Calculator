@@ -4,7 +4,6 @@ import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.insert
 import com.example.calculator.domain.common.NumberFormatter
-import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 /**
@@ -19,7 +18,7 @@ class GroupingOutputTransformation(
         val raw = asCharSequence().toString()
         if (raw.isEmpty()) return
 
-        val groupSep = DecimalFormatSymbols.getInstance(locale).groupingSeparator.toString()
+        val groupSep = NumberFormatter.safeGroupingSeparator(locale).toString()
         var inserted = 0
         var i = 0
         while (i < raw.length) {

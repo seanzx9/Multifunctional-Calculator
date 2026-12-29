@@ -43,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,6 +52,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -272,7 +274,8 @@ private fun ConversionInputSection(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val locale = remember { Locale.getDefault() }
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) { configuration.locales[0] ?: Locale.getDefault() }
     val groupingTransformation = remember(locale) { GroupingOutputTransformation(locale) }
     val valueContentDescription = stringResource(R.string.a11y_value_in_unit, selectedUnit.displayName)
     val copyDescription = stringResource(R.string.a11y_copy_unit_value, selectedUnit.displayName)
@@ -325,14 +328,18 @@ private fun ConversionInputSection(
             val valueState = rememberTextFieldState(value)
             val currentValue by rememberUpdatedState(value)
             val currentOnValueChange by rememberUpdatedState(onValueChange)
-            LaunchedEffect(value) {
+            var valueEditTick by remember { mutableIntStateOf(0) }
+            LaunchedEffect(value, valueEditTick) {
                 if (valueState.text.toString() != value) {
                     valueState.setTextAndPlaceCursorAtEnd(value)
                 }
             }
             LaunchedEffect(valueState) {
                 snapshotFlow { valueState.text.toString() }.collect { next ->
-                    if (next != currentValue) currentOnValueChange(next)
+                    if (next != currentValue) {
+                        currentOnValueChange(next)
+                        valueEditTick++
+                    }
                 }
             }
             OutlinedTextField(
@@ -360,11 +367,11 @@ private fun ConversionInputSection(
                                     onValueChange("")
                                 },
                                 contentDescription = clearDescription,
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(48.dp)
                             )
                             IconButton(
                                 onClick = onCopyValue,
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_copy),

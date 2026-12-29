@@ -326,13 +326,17 @@ object UnitDomainConverter {
         }
     }
 
+    private const val MAX_RATES_LINES = 500
+    private const val MAX_RATES_LINE_LENGTH = 256
+
     /**
      * Parses cached rates.txt lines in "USD:1.085" format, skipping malformed/blank lines safely.
      */
     fun parseRates(reader: Reader): Map<String, BigDecimal> {
         val rates = LinkedHashMap<String, BigDecimal>()
-        BufferedReader(reader).use { br ->
-            br.forEachLine { line ->
+        BufferedReader(reader).useLines { lines ->
+            lines.take(MAX_RATES_LINES).forEach { line ->
+                if (line.length > MAX_RATES_LINE_LENGTH) return@forEach
                 val trimmed = line.trim()
                 if (trimmed.isNotEmpty()) {
                     val parts = trimmed.split(":")

@@ -91,6 +91,28 @@ class ScientificCalculatorTest {
     }
 
     @Test
+    fun evaluate_boundsDepthLengthAndReturnsPlainLanguageErrors() {
+        val deepParens = "(".repeat(300) + "1" + ")".repeat(300)
+        val deepParensResult = ScientificCalculator.evaluate(deepParens)
+        assertTrue(deepParensResult is EvalResult.Error)
+        assertEquals("Expression too complex", (deepParensResult as EvalResult.Error).reason)
+
+        val deepUnary = "-".repeat(300) + "1"
+        val deepUnaryResult = ScientificCalculator.evaluate(deepUnary)
+        assertTrue(deepUnaryResult is EvalResult.Error)
+        assertEquals("Expression too complex", (deepUnaryResult as EvalResult.Error).reason)
+
+        val tooLong = "1+".repeat(ScientificCalculator.MAX_EXPRESSION_LENGTH) + "1"
+        val tooLongResult = ScientificCalculator.evaluate(tooLong)
+        assertTrue(tooLongResult is EvalResult.Error)
+        assertEquals("Expression too long", (tooLongResult as EvalResult.Error).reason)
+
+        val badSyntax = ScientificCalculator.evaluate("1+2)")
+        assertTrue(badSyntax is EvalResult.Error)
+        assertEquals("Invalid expression", (badSyntax as EvalResult.Error).reason)
+    }
+
+    @Test
     fun expressionEditor_handlesEmptyHistoryOperatorAndSmartParens() {
         // Previously crashed with IndexOutOfBoundsException when history was empty!
         val opOnEmptyNoHistory = ExpressionEditor.insertToken(

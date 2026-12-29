@@ -31,7 +31,11 @@ class FormattedNumberFieldState internal constructor(initialText: String) {
     private var pendingPreferBeforeDecimal: Boolean = false
     private var selectionTick by mutableIntStateOf(0)
 
-    fun valueFor(text: String, lockCursorToEnd: Boolean = false): TextFieldValue {
+    fun valueFor(
+        text: String,
+        lockCursorToEnd: Boolean = false,
+        decimalSeparator: Char = '.'
+    ): TextFieldValue {
         val digitsAfter = pendingDigitsAfter
         val endIndex = NumberCursorMapper.lastEditableIndex(text)
         val resolvedSelection = when {
@@ -50,7 +54,8 @@ class FormattedNumberFieldState internal constructor(initialText: String) {
                 val cursor = NumberCursorMapper.cursorForDigitsAfter(
                     formattedText = text,
                     digitsAfter = digitsAfter,
-                    preferBeforeDecimal = pendingPreferBeforeDecimal
+                    preferBeforeDecimal = pendingPreferBeforeDecimal,
+                    decimalSeparator = decimalSeparator
                 )
                 pendingDigitsAfter = null
                 pendingPreferBeforeDecimal = false
@@ -65,7 +70,8 @@ class FormattedNumberFieldState internal constructor(initialText: String) {
                 val cursor = NumberCursorMapper.cursorForDigitsAfter(
                     formattedText = text,
                     digitsAfter = digitsAfter,
-                    preferBeforeDecimal = pendingPreferBeforeDecimal
+                    preferBeforeDecimal = pendingPreferBeforeDecimal,
+                    decimalSeparator = decimalSeparator
                 )
                 pendingDigitsAfter = null
                 pendingPreferBeforeDecimal = false
@@ -87,7 +93,8 @@ class FormattedNumberFieldState internal constructor(initialText: String) {
     fun onValueChange(
         currentText: String,
         updated: TextFieldValue,
-        lockCursorToEnd: Boolean = false
+        lockCursorToEnd: Boolean = false,
+        decimalSeparator: Char = '.'
     ): String? {
         if (updated.text == currentText) {
             val nextSelection = if (updated.selection.collapsed) {
@@ -118,7 +125,7 @@ class FormattedNumberFieldState internal constructor(initialText: String) {
             val cursorEnd = updated.selection.end.coerceIn(0, updated.text.length)
             pendingDigitsAfter = NumberCursorMapper.digitsAfterCursor(updated.text, cursorEnd)
             pendingPreferBeforeDecimal =
-                cursorEnd < updated.text.length && updated.text[cursorEnd] == '.'
+                cursorEnd < updated.text.length && updated.text[cursorEnd] == decimalSeparator
         }
         selection = updated.selection
         selectionTick++

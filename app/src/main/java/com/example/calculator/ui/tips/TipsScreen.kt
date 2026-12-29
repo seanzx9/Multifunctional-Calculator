@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -57,9 +58,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -85,12 +89,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.calculator.R
+import com.example.calculator.domain.common.CurrencyInputParser
 import com.example.calculator.domain.tips.TipDomainCalculator.ChargeValueType
 import com.example.calculator.ui.common.PlatformFeedback
 import com.example.calculator.ui.common.SectionTransitions
 import com.example.calculator.ui.common.SubtleClearIconButton
 import com.example.calculator.ui.common.rememberFormattedNumberFieldState
 import com.example.calculator.ui.theme.CalculatorTheme
+import java.util.Locale
 
 @Composable
 fun TipsRoute(
@@ -184,6 +190,10 @@ fun TipsScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) { configuration.locales[0] ?: Locale.getDefault() }
+    val decimalSeparator = remember(locale) { CurrencyInputParser.decimalSeparator(locale) }
+    val currencySymbol = remember(locale) { CurrencyInputParser.currencySymbol(locale) }
     val resetDownGuard = remember { object { var fired = false } }
     val totalLabel = stringResource(
         if (state.splitCount > 1) R.string.total_per_person else R.string.total
@@ -312,12 +322,17 @@ fun TipsScreen(
             val lockBillCursor = state.billCents == 0L
             Column(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
-                    value = billFieldState.valueFor(state.billText, lockCursorToEnd = lockBillCursor),
+                    value = billFieldState.valueFor(
+                        text = state.billText,
+                        lockCursorToEnd = lockBillCursor,
+                        decimalSeparator = decimalSeparator
+                    ),
                     onValueChange = { updated ->
                         billFieldState.onValueChange(
                             currentText = state.billText,
                             updated = updated,
-                            lockCursorToEnd = lockBillCursor
+                            lockCursorToEnd = lockBillCursor,
+                            decimalSeparator = decimalSeparator
                         )?.let(onBillChanged)
                     },
                     label = { Text(billFieldLabel) },
@@ -360,6 +375,8 @@ fun TipsScreen(
                             canAddCharge = state.canAddCharge,
                             includeChargesInTip = state.includeChargesInTip,
                             clearValueLabel = clearValueLabel,
+                            currencySymbol = currencySymbol,
+                            decimalSeparator = decimalSeparator,
                             onAddCharge = onAddCharge,
                             onRemoveCharge = onRemoveCharge,
                             onChargeLabelChanged = onChargeLabelChanged,
@@ -468,6 +485,8 @@ private fun TaxAndChargesCard(
     canAddCharge: Boolean,
     includeChargesInTip: Boolean,
     clearValueLabel: String,
+    currencySymbol: String,
+    decimalSeparator: Char,
     onAddCharge: () -> Unit,
     onRemoveCharge: (Long) -> Unit,
     onChargeLabelChanged: (Long, String) -> Unit,
@@ -594,6 +613,8 @@ private fun TaxAndChargesCard(
                             ExtraChargeRow(
                                 charge = liveCharge,
                                 clearValueLabel = clearValueLabel,
+                                currencySymbol = currencySymbol,
+                                decimalSeparator = decimalSeparator,
                                 onLabelChanged = {
                                     if (isActive) onChargeLabelChanged(liveCharge.id, it)
                                 },
@@ -656,6 +677,8 @@ private fun TaxAndChargesCard(
 private fun ExtraChargeRow(
     charge: ExtraChargeUi,
     clearValueLabel: String,
+    currencySymbol: String,
+    decimalSeparator: Char,
     onLabelChanged: (String) -> Unit,
     onTypeChanged: (ChargeValueType) -> Unit,
     onValueChanged: (String) -> Unit,
@@ -665,6 +688,8 @@ private fun ExtraChargeRow(
     modifier: Modifier = Modifier
 ) {
     val removeLabel = stringResource(R.string.a11y_remove_charge)
+    val chargeLabelDesc = stringResource(R.string.charge_label)
+    val chargeValueDesc = stringResource(R.string.a11y_charge_value, charge.label)
     val amountDesc = stringResource(R.string.a11y_charge_type_amount)
     val percentDesc = stringResource(R.string.a11y_charge_type_percent)
     val isAmount = charge.valueType == ChargeValueType.AMOUNT
@@ -679,25 +704,39 @@ private fun ExtraChargeRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         val labelState = rememberTextFieldState(charge.label)
         val currentLabel by rememberUpdatedState(charge.label)
         val currentOnLabelChanged by rememberUpdatedState(onLabelChanged)
-        LaunchedEffect(charge.label) {
+        var labelEditTick by remember { mutableIntStateOf(0) }
+        val labelInputTransformation = remember {
+            InputTransformation {
+                val raw = asCharSequence().toString()
+                val cleaned = raw.replace("\u001F", " ").take(32)
+                if (cleaned != raw) {
+                    replace(0, length, cleaned)
+                }
+            }
+        }
+        LaunchedEffect(charge.label, labelEditTick) {
             if (labelState.text.toString() != charge.label) {
                 labelState.setTextAndPlaceCursorAtEnd(charge.label)
             }
         }
         LaunchedEffect(labelState) {
             snapshotFlow { labelState.text.toString() }.collect { next ->
-                if (next != currentLabel) currentOnLabelChanged(next)
+                if (next != currentLabel) {
+                    currentOnLabelChanged(next)
+                    labelEditTick++
+                }
             }
         }
         BasicTextField(
             state = labelState,
+            inputTransformation = labelInputTransformation,
             lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = textColor,
@@ -717,7 +756,9 @@ private fun ExtraChargeRow(
                     innerTextField()
                 }
             },
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .semantics { contentDescription = chargeLabelDesc }
         )
 
         Box(
@@ -747,13 +788,13 @@ private fun ExtraChargeRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "$",
+                        text = currencySymbol,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isAmount) FontWeight.Bold else FontWeight.Normal,
                         color = if (isAmount) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            mutedColor.copy(alpha = 0.6f)
+                            mutedColor
                         }
                     )
                     Text(
@@ -763,7 +804,7 @@ private fun ExtraChargeRow(
                         color = if (!isAmount) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            mutedColor.copy(alpha = 0.6f)
+                            mutedColor
                         }
                     )
                 }
@@ -775,7 +816,7 @@ private fun ExtraChargeRow(
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier
                 .weight(1.15f)
-                .heightIn(min = 40.dp)
+                .heightIn(min = 48.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -789,10 +830,13 @@ private fun ExtraChargeRow(
                     val currentAmountText by rememberUpdatedState(charge.amountText)
                     val currentOnValueChanged by rememberUpdatedState(onValueChanged)
                     val currentLockAmount by rememberUpdatedState(lockAmountCursor)
-                    LaunchedEffect(charge.amountText, lockAmountCursor) {
+                    val currentDecimalSep by rememberUpdatedState(decimalSeparator)
+                    var amountEditTick by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(charge.amountText, lockAmountCursor, decimalSeparator, amountEditTick) {
                         val target = amountFieldState.valueFor(
                             text = charge.amountText,
-                            lockCursorToEnd = lockAmountCursor
+                            lockCursorToEnd = lockAmountCursor,
+                            decimalSeparator = decimalSeparator
                         )
                         if (amountState.text.toString() != target.text ||
                             amountState.selection != target.selection
@@ -812,14 +856,17 @@ private fun ExtraChargeRow(
                             val newText = amountFieldState.onValueChange(
                                 currentText = currentAmountText,
                                 updated = TextFieldValue(text = t, selection = sel),
-                                lockCursorToEnd = currentLockAmount
+                                lockCursorToEnd = currentLockAmount,
+                                decimalSeparator = currentDecimalSep
                             )
                             if (newText != null) {
                                 currentOnValueChanged(newText)
+                                amountEditTick++
                             } else {
                                 val clamped = amountFieldState.valueFor(
                                     text = currentAmountText,
-                                    lockCursorToEnd = currentLockAmount
+                                    lockCursorToEnd = currentLockAmount,
+                                    decimalSeparator = currentDecimalSep
                                 ).selection
                                 if (amountState.selection != clamped) {
                                     amountState.edit { selection = clamped }
@@ -841,20 +888,26 @@ private fun ExtraChargeRow(
                             imeAction = ImeAction.Done
                         ),
                         onKeyboardAction = { onDone() },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = chargeValueDesc }
                     )
                 } else {
                     val percentState = rememberTextFieldState(charge.percentText)
                     val currentPercentText by rememberUpdatedState(charge.percentText)
                     val currentOnValueChanged by rememberUpdatedState(onValueChanged)
-                    LaunchedEffect(charge.percentText) {
+                    var percentEditTick by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(charge.percentText, percentEditTick) {
                         if (percentState.text.toString() != charge.percentText) {
                             percentState.setTextAndPlaceCursorAtEnd(charge.percentText)
                         }
                     }
                     LaunchedEffect(percentState) {
                         snapshotFlow { percentState.text.toString() }.collect { next ->
-                            if (next != currentPercentText) currentOnValueChanged(next)
+                            if (next != currentPercentText) {
+                                currentOnValueChanged(next)
+                                percentEditTick++
+                            }
                         }
                     }
                     BasicTextField(
@@ -886,7 +939,9 @@ private fun ExtraChargeRow(
                                 innerTextField()
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = chargeValueDesc }
                     )
                     Text(
                         text = "%",
@@ -899,7 +954,7 @@ private fun ExtraChargeRow(
                     SubtleClearIconButton(
                         onClick = onClearValue,
                         contentDescription = clearValueLabel,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(width = 36.dp, height = 48.dp)
                     )
                 }
             }
@@ -907,7 +962,7 @@ private fun ExtraChargeRow(
 
         IconButton(
             onClick = onRemove,
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
