@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<journey name="Verify Bitwise Calculator Mode">
+    <description>
+        Validates navigating to the Bitwise tab and converting a decimal input to decimal, binary, and hexadecimal outputs.
+    </description>
+    <actions xml:space="preserve">
+        <action>Tap the 'Bitwise' tab in the bottom navigation bar</action>
+        <action>Verify that 'Decimal result', 'Binary result', 'Hex result', and 'Value' are visible</action>
+        <action>Verify that 'Second value' is not visible</action>
+        <action>Tap the Value input field</action>
+        <action>Enter '42' into the Value input field</action>
+        <action>Verify that Decimal result shows '42', Binary result shows '0010 1010', and Hex result shows '2A'</action>
+        <action>Tap the '+' operation button</action>
+        <action>Verify that 'First value' and 'Second value' are visible</action>
+        <action>Tap the convert operation button</action>
+        <action>Verify that 'Second value' is not visible</action>
+    </actions>
+</journey>

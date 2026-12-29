@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<journey name="Verify Stocks Calculator Mode">
+    <description>
+        Validates navigating to the Stocks tab, computing dollar and percentage price change, and resetting values.
+    </description>
+    <actions xml:space="preserve">
+        <action>Tap the 'Stocks' tab in the bottom navigation bar</action>
+        <action>Verify that 'Quantity', 'Original price', 'New price', and the 'Reset' button are visible</action>
+        <action>Tap the 'Reset' button</action>
+        <action>Tap the Original price input field</action>
+        <action>Enter '5000' into the Original price input field</action>
+        <action>Tap the New price input field</action>
+        <action>Enter '7500' into the New price input field</action>
+        <action>Verify that 'Total gain' displays '$25.00' and 'Percent change' displays '50%'</action>
+        <action>Tap the 'Reset' button</action>
+        <action>Verify that 'Total change' displays '$0.00' and 'Percent change' displays '0%'</action>
+    </actions>
+</journey>

@@ -1,19 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="red">#F41915</color>
-    <color name="green">#51783F</color>
-    <color name="green_text">#77AB5F</color>
-
-    <color name="background">#0A0A0A</color>
-    <color name="background_contrast">#100F0F</color>
-    <color name="text">#F1F1F1</color>
-    <color name="hint">#514F4F</color>
-    <color name="nav_on">#F1F1F1</color>
-    <color name="nav_off">#514F4F</color>
-    <color name="toggle_on">#77AB5F</color>
-    <color name="toggle_off">#514F4F</color>
-    <color name="button_background">#100F0F</color>
-    <color name="button_ripple">#BABDBD</color>
-    <color name="divider">#2A2828</color>
-    <color name="spinner">#2A2828</color>
+    <color name="background">#0C0D0C</color>
 </resources>

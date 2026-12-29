@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<journey name="Verify Unit and Currency Converter Mode">
+    <description>
+        Validates navigating to the Convert tab, verifying default temperature conversion, and switching to Currency conversion.
+    </description>
+    <actions xml:space="preserve">
+        <action>Tap the 'Convert' tab in the bottom navigation bar</action>
+        <action>Verify that 'Temperature' is selected and the Celsius field displays '21.11'</action>
+        <action>Tap the 'Currency' category button</action>
+        <action>Verify that 'Euro (EUR)' is visible and the converted currency field displays a numeric value</action>
+    </actions>
+</journey>

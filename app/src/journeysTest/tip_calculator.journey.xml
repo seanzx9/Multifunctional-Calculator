@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<journey name="Verify Tip Calculator Mode">
+    <description>
+        Validates navigating to the Tip tab, calculating tip and total from a bill amount, and resetting values.
+    </description>
+    <actions xml:space="preserve">
+        <action>Tap the 'Tip' tab in the bottom navigation bar</action>
+        <action>Verify that 'Bill amount', 'Tip percent', 'Split', and the 'Reset' button are visible</action>
+        <action>Tap the 'Reset' button</action>
+        <action>Tap the Bill amount input field</action>
+        <action>Enter '10000' into the Bill amount input field</action>
+        <action>Verify that Total displays '$115.00' and Tip displays '$15.00'</action>
+        <action>Tap the 'Reset' button</action>
+        <action>Verify that Total displays '$0.00' and Tip displays '$0.00'</action>
+    </actions>
+</journey>

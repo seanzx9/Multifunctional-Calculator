@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<journey name="Verify Basic Calculator Mode">
+    <description>
+        Validates basic arithmetic evaluation and clearing on the default Basic calculator screen.
+        Relaunch the app to a fresh state before starting if previous input is present.
+    </description>
+    <actions xml:space="preserve">
+        <action>Verify that the Basic calculator keypad is visible with the '7', '×', '8', '=', and 'C' buttons</action>
+        <action>Tap the 'C' button to ensure the display is cleared</action>
+        <action>Tap the '7' button</action>
+        <action>Tap the '×' button</action>
+        <action>Tap the '8' button</action>
+        <action>Tap the '=' button</action>
+        <action>Verify that the calculator display shows '56'</action>
+        <action>Tap the 'C' button</action>
+        <action>Verify that the calculator display is empty</action>
+    </actions>
+</journey>
