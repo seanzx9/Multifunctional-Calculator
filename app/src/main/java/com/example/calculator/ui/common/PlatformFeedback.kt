@@ -14,6 +14,8 @@ import com.example.calculator.R
 /**
  * Null-safe API 31+ haptic and clipboard helpers with cached vibrator, attributes, and effects
  * to avoid per-press Binder capability queries and allocations.
+ * Uses three tiers: [tap] (keypad/control presses), [confirm] (clear, equals, copy), and
+ * [action] (reset, clear history).
  */
 object PlatformFeedback {
     private const val TAP_CLICK_SCALE = 0.65f

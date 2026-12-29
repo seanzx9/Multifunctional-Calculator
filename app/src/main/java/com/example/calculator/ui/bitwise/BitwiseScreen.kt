@@ -157,6 +157,7 @@ fun BitwiseScreen(
                     copyActionLabel = copyLabel,
                     isError = state.isError,
                     onCopy = {
+                        // Copy raw ungrouped digits so pasted values stay parseable in code/tools.
                         if (!state.isError && state.decimalResult.isNotEmpty()) {
                             onCopyValue(decResultLabel, state.decimalResult.replace(",", ""))
                         }

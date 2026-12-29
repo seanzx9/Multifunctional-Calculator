@@ -4,8 +4,9 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * Pure, Context-free base conversion and bitwise/arithmetic calculator.
- * Fixes hex two's complement sign handling by sign-extending from nibble-aligned bit width.
+ * Pure 64-bit base converter (decimal, binary, hex) and bitwise/integer arithmetic calculator.
+ * In two's complement mode, binary inputs sign-extend from their entered length and hex inputs
+ * sign-extend from their nibble-aligned width (`length * 4`).
  */
 object BitwiseDomainCalculator {
     enum class NumberBase {
@@ -144,6 +145,7 @@ object BitwiseDomainCalculator {
                 }
                 Operation.RIGHT_SHIFT -> {
                     requireShiftAmount(v1)
+                    // Arithmetic shift preserves sign in two's complement; logical shift zero-fills.
                     if (twosComplement) v0 shr v1.toInt() else v0 ushr v1.toInt()
                 }
             }
@@ -171,6 +173,7 @@ object BitwiseDomainCalculator {
         }
     }
 
+    // Groups into 4-bit nibbles up to 16 bits, switching to 8-bit bytes for wider values.
     fun groupBinary(binary: String): String {
         val groupSize = if (binary.length > 16) 8 else 4
         val paddedLength = when {
@@ -239,6 +242,7 @@ object BitwiseDomainCalculator {
         return (bits shl shift) shr shift
     }
 
+    // Narrow negative two's complement values to 16-bit or 32-bit display width when they fit.
     private fun formatSignedBinary(value: Long, twosComplement: Boolean): String = when {
         twosComplement && value >= Short.MIN_VALUE && value < 0 ->
             Integer.toBinaryString(0xFFFF and value.toInt())

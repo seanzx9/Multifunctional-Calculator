@@ -20,6 +20,8 @@ import com.example.calculator.domain.common.NumberCursorMapper
 
 /**
  * Tracks cursor/selection across formatted numeric text updates without snapping to the end.
+ * Set `lockCursorToEnd = true` on zero-value ATM cent-shifting fields so typed digits append
+ * from the right edge (`$0.00|`).
  */
 @Stable
 class FormattedNumberFieldState internal constructor(initialText: String) {

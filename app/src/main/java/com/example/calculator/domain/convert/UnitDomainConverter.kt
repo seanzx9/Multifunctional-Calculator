@@ -11,9 +11,10 @@ import java.util.Currency
 import java.util.Locale
 
 /**
- * Pure, Context-free unit & currency converter preserving ConvertFragment's
- * BigDecimal (HALF_EVEN, DECIMAL128) precision and formatting rules while removing
- * double-precision angle drift, rational temperature loss, and silent -1.00 currency fallbacks.
+ * Pure `BigDecimal` (`HALF_EVEN`, `DECIMAL128`) unit and currency converter across 9 categories.
+ * Linear categories store conversion factors to their SI/base unit (kg, m, m², L, m/s, s).
+ * Currency conversions pivot through EUR using ECB rates and return
+ * [ConversionResult.RatesUnavailable] when rates are missing or non-positive.
  */
 object UnitDomainConverter {
     private val ROUNDING_MODE = RoundingMode.HALF_EVEN
@@ -158,6 +159,10 @@ object UnitDomainConverter {
 
     fun unitsFor(category: Category): List<UnitSpec> = unitsByCategory.getValue(category)
 
+    /**
+     * Picks the device locale's currency paired with USD, falling back to USD -> EUR for USD or
+     * unsupported locales.
+     */
     fun defaultCurrencyPair(locale: Locale = Locale.getDefault()): Pair<UnitSpec, UnitSpec> {
         val currencies = unitsFor(Category.CURRENCY)
         val usd = currencies.first { it.currencyCode == "USD" }
@@ -261,6 +266,7 @@ object UnitDomainConverter {
         }
 
         val absCon = con.abs()
+        // Time keeps extra fractional precision for sub-second values (e.g. ns/µs -> s).
         val scale = if (isTime) {
             when {
                 absCon > BigDecimal.valueOf(100) -> 1

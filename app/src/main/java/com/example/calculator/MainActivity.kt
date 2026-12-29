@@ -14,6 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
+        // Disable the system scrim so the bottom navigation bar stays transparent edge-to-edge.
         window.isNavigationBarContrastEnforced = false
 
         val container = (application as CalculatorApplication).container

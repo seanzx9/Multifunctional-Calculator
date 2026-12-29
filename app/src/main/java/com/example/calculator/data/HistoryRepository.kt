@@ -12,6 +12,9 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
+/**
+ * Persisted scientific calculator entry shown in the history bottom sheet.
+ */
 data class HistoryEntry(
     val id: Long,
     val expression: String,
@@ -26,7 +29,9 @@ interface HistoryRepository {
 }
 
 /**
- * File-backed history store preserving the legacy "expression=answer" format in `history.txt`.
+ * File-backed history store preserving the `expression=answer` format in `history.txt`.
+ * Keeps the newest [maxEntries] entries, strips line breaks so each entry stays on one line,
+ * and replaces `history.txt` via a temporary file after serializing writes with a [Mutex].
  */
 class FileHistoryRepository(
     private val historyFile: File,

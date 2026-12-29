@@ -51,6 +51,11 @@ data class TipsUiState(
     }
 }
 
+/**
+ * State holder for Simple and Advanced tip calculation. Persists state in [SavedStateHandle],
+ * encoding extra charges with [FIELD_SEP] (`\u001F`) so labels are stripped of that separator
+ * and capped at [MAX_LABEL_LENGTH] characters.
+ */
 class TipsViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val localeProvider: () -> Locale = { Locale.getDefault() }
@@ -334,6 +339,7 @@ class TipsViewModel(
         const val KEY_INCLUDE_CHARGES = "tips_include_charges"
         const val KEY_CHARGES = "tips_charges"
         const val KEY_NEXT_CHARGE_ID = "tips_next_charge_id"
+        // Separator used to serialize charge rows into a SavedStateHandle String list.
         const val FIELD_SEP = "\u001F"
         const val MAX_LABEL_LENGTH = 32
         const val DEFAULT_TAX_LABEL = "Tax"

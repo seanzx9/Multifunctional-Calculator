@@ -24,6 +24,10 @@ import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.parsers.ParserConfigurationException
 
+/**
+ * State of ECB exchange rates. [availableRates] retains cached rates across [Ready] and [Error]
+ * so currency conversions continue offline when a refresh fails.
+ */
 sealed interface CurrencyRatesState {
     val availableRates: Map<String, BigDecimal>
 
@@ -50,6 +54,10 @@ interface EcbRatesFetcher {
     suspend fun fetchDailyXml(): String
 }
 
+/**
+ * Fetches the daily ECB XML feed with bounded timeouts (10 s connect/read, 15 s call) and a
+ * 256 KiB response size cap.
+ */
 class OkHttpEcbRatesFetcher(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -85,6 +93,11 @@ class OkHttpEcbRatesFetcher(
     }
 }
 
+/**
+ * Parses ECB `eurofxref-daily.xml` `<Cube>` elements into a map of currency code to EUR rate.
+ * Rejects DOCTYPE/ENTITY declarations upfront and applies XXE-hardening flags best-effort because
+ * Android's Harmony XML parser throws on several standard parser features.
+ */
 object EcbXmlParser {
     private val XXE_FEATURES = listOf(
         "http://apache.org/xml/features/disallow-doctype-decl" to true,
@@ -163,6 +176,11 @@ interface CurrencyRatesRepository {
     suspend fun refresh()
 }
 
+/**
+ * File-cached ECB exchange-rate repository (`rates.txt`). Serializes disk and network access
+ * with a [Mutex], emits cached rates immediately on startup before fetching, and writes cache
+ * updates via a temporary file before replacing the target.
+ */
 class EcbCurrencyRatesRepository(
     private val cacheFile: File,
     private val fetcher: EcbRatesFetcher,

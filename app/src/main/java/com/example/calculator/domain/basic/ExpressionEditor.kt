@@ -1,7 +1,9 @@
 package com.example.calculator.domain.basic
 
 /**
- * Pure, cursor-aware expression editing rules for the scientific calculator keypad.
+ * Cursor-aware expression editing rules for the scientific calculator keypad.
+ * Handles solved/error reset behavior, smart parenthesis closing, implicit multiplication,
+ * leading-decimal normalization, and operator chaining off [lastAnswer].
  */
 object ExpressionEditor {
     enum class TokenType {
@@ -39,6 +41,11 @@ object ExpressionEditor {
         lastAnswer = lastAnswer
     )
 
+    /**
+     * Inserts [token] into [currentText] at [selectionStart]..[selectionEnd].
+     * Replaces error text outright; after a solved result, operators continue the result while
+     * digits, functions, and constants start a new expression.
+     */
     fun insertToken(
         currentText: String,
         selectionStart: Int,
@@ -92,6 +99,9 @@ object ExpressionEditor {
         )
     }
 
+    /**
+     * Deletes the active selection or the character before the cursor. Clears all text on error.
+     */
     fun deleteAtSelection(
         currentText: String,
         selectionStart: Int,
@@ -134,10 +144,12 @@ object ExpressionEditor {
             val prevIsDigit = prevChar in '0'..'9'
             val openParens = ScientificCalculator.getParenCount(baseText)
 
+            // Toggle `(` to `)` when unclosed parentheses exist after a closable operand.
             if (rawToken == "(" && openParens > 0 && (prevIsDigit || prevChar in CLOSABLE_PREV_CHARS)) {
                 return ")"
             }
 
+            // Insert implicit multiplication between adjacent operands/functions (e.g. 2(, 2sin(, π2).
             val needsImplicitMultiply =
                 (prevChar !in OPERATOR_PREV_CHARS && prevChar != '(' && rawToken == "(" && openParens == 0) ||
                     (type == TokenType.FUNCTION_OR_CONST && prevIsDigit) ||

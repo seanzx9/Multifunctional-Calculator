@@ -8,7 +8,8 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * Pure, Context-free price and percentage change calculator using BigDecimal precision.
+ * Pure `BigDecimal` price and percentage change calculator.
+ * Returns zeroed results when quantity is 0, and reports `0%` when original price is 0.
  */
 object StockDomainCalculator {
     private val ONE_HUNDRED = BigDecimal.valueOf(100)
@@ -77,6 +78,10 @@ object StockDomainCalculator {
         )
     }
 
+    /**
+     * Strips non-digits, keeps the trailing 10 digits to avoid `Long` overflow, and wraps within
+     * `0..MAX_QUANTITY` (99,999,999).
+     */
     fun sanitizeQuantity(raw: String): Long {
         val digits = raw.filter { it.isDigit() }
         if (digits.isEmpty()) return 0L

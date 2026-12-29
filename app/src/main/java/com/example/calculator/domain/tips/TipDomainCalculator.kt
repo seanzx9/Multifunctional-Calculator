@@ -6,7 +6,10 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * Pure, Context-free tip and bill-split calculator using BigDecimal precision.
+ * Pure `BigDecimal` tip and bill-split calculator supporting simple mode and advanced mode
+ * with up to [MAX_EXTRA_CHARGES] dollar or percentage charges.
+ * Tip percentages are bounded to `[MIN_TIP_PERCENT, MAX_TIP_PERCENT]` and split counts to
+ * `[MIN_SPLIT, MAX_SPLIT]`.
  */
 object TipDomainCalculator {
     const val MIN_TIP_PERCENT = 0
@@ -102,6 +105,10 @@ object TipDomainCalculator {
         )
     }
 
+    /**
+     * Keeps digits and at most one decimal point, capping input to 3 integer digits and
+     * 2 fractional digits (up to `999.99`).
+     */
     fun sanitizeChargePercent(raw: String): String {
         if (raw.isEmpty()) return ""
         val sb = StringBuilder(raw.length)

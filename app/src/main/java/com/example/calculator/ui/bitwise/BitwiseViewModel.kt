@@ -30,6 +30,10 @@ data class BitwiseUiState(
         get() = operation.requiresSecondOperand
 }
 
+/**
+ * State holder for the base converter and bitwise calculator. Persists operands, bases,
+ * operation, and two's complement mode in [SavedStateHandle].
+ */
 class BitwiseViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val localeProvider: () -> Locale = { Locale.getDefault() }

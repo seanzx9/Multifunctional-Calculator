@@ -5,7 +5,7 @@ Before taking any action, read and follow `.agent-charter/CORE.md` (if missing, 
 Project-specific context and rules (extends global `~/.gemini/config/AGENTS.md`).
 
 ## 1. Project Context & App Map
-- **Stack:** Single `:app` module (`com.example.calculator`), Kotlin 2.5.0 + Jetpack Compose (Material 3), Groovy Gradle (`app/build.gradle`) with Version Catalog (`gradle/libs.versions.toml`), AGP 9.5.3 / Gradle 9.9.4, Java 17, `minSdk 31` / `compileSdk 35` / `targetSdk 35`, explicit `okhttp` (`4.12.0`), manual DI (`AppContainer` via `CalculatorApplication`), Light/Dark theme (`CalculatorTheme` + `values/` / `values-night/`).
+- **Stack:** Single `:app` module (`com.example.calculator`), Kotlin 2.5.0 + Jetpack Compose (Material 3), Groovy Gradle (`app/build.gradle`) with Version Catalog (`gradle/libs.versions.toml`), AGP 9.5.3 / Gradle 9.9.4, Java 17, `minSdk 31` / `compileSdk 37` (minor API level 1) / `targetSdk 37`, explicit `okhttp` (`5.5.1`), manual DI (`AppContainer` via `CalculatorApplication`), Light/Dark theme (`CalculatorTheme` + `values/` / `values-night/`).
 - **App map:** `MainActivity` hosts `CalculatorApp`, which manages 5 bottom-nav `CalculatorTab` routes (lazy-mounted and kept alive with `layout(0, 0) {}` when hidden):
   - `ui/basic/` (`BasicScreen`, `BasicViewModel`) — scientific calculator + persisted calculation history
   - `ui/tips/` (`TipsScreen`, `TipsViewModel`) — Simple & Advanced tip, extra charges, and bill split calculator
@@ -15,7 +15,7 @@ Project-specific context and rules (extends global `~/.gemini/config/AGENTS.md`)
 - **Shared layers:**
   - `domain/` — pure, `Context`-free calculators, parsers, formatters, and cursor mapping (`basic/`, `tips/`, `stocks/`, `bitwise/`, `convert/`, `common/`)
   - `data/` — `FileHistoryRepository` (`history.txt`) and `EcbCurrencyRatesRepository` (`rates.txt`)
-  - `ui/common/` — `PlatformFeedback` (cached API 31+ haptics/clipboard), `EditableNumberField` (`FormattedNumberFieldState`, `SubtleClearIconButton`), `GroupingVisualTransformation`
+  - `ui/common/` — `PlatformFeedback` (cached API 31+ haptics/clipboard), `EditableNumberField` (`FormattedNumberFieldState`, `SubtleClearIconButton`), `GroupingOutputTransformation`
 
 ## 2. Domain Invariants & Guardrails
 - **Pure domain layer:** Keep calculator math, parsing, formatting, bitwise logic, and unit/currency conversions in `Context`-free Kotlin classes under `domain/` with fast JVM unit tests in `app/src/test/`.

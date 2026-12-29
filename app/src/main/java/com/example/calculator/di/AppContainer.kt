@@ -13,6 +13,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
 
+/**
+ * Manual DI container holding application-scoped repositories and startup warm-up tasks.
+ */
 class AppContainer(appContext: Context) {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

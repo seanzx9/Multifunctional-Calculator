@@ -43,6 +43,11 @@ data class ConvertUiState(
     val currencyStatus: CurrencyStatus = CurrencyStatus.NONE
 )
 
+/**
+ * State holder for bidirectional unit and currency conversion. [activeInput] determines which
+ * field drives the other. Persists category, units, active side, and input in [SavedStateHandle],
+ * and retries failed ECB rate fetches when switching to [Category.CURRENCY].
+ */
 class ConvertViewModel(
     private val currencyRatesRepository: CurrencyRatesRepository,
     private val savedStateHandle: SavedStateHandle,

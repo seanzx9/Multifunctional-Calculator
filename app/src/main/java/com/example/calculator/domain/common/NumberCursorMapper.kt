@@ -29,6 +29,11 @@ object NumberCursorMapper {
         return formattedText.length
     }
 
+    /**
+     * Maps a trailing digit count back to a caret index within `[firstEditableIndex,
+     * lastEditableIndex]`, staying outside prefixes/suffixes like `$` or `%`. When
+     * [preferBeforeDecimal] is true, lands before `.` instead of after it.
+     */
     fun cursorForDigitsAfter(
         formattedText: String,
         digitsAfter: Int,

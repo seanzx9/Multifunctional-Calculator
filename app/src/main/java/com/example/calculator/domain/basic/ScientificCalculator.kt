@@ -10,8 +10,10 @@ import kotlin.math.atan
 import kotlin.math.cbrt as doubleCbrt
 
 /**
- * Pure, Context-free scientific expression parser, evaluator, and editor using BigDecimal.
- * Preserves SCALE = 16, RoundingMode.HALF_UP, and MathContext.DECIMAL64 for standard operations.
+ * Pure `BigDecimal` scientific expression parser and evaluator.
+ * Intermediate roots and series use [INTERNAL_MC] (34 digits, `HALF_EVEN`) to curb rounding drift;
+ * standard operations use [MATH_CONTEXT] (`DECIMAL64`) and final display values round to
+ * [SCALE] (16) with [ROUNDING_MODE] (`HALF_UP`). Trig functions operate in radians.
  */
 object ScientificCalculator {
     const val SCALE: Int = 16
@@ -118,6 +120,10 @@ object ScientificCalculator {
         }
     }
 
+    /**
+     * Returns net open parentheses (`(` minus `)`), used by [ExpressionEditor] to decide whether
+     * the parenthesis key inserts `(` or `)`.
+     */
     fun getParenCount(str: String): Int {
         var count = 0
         for (ch in str) {
@@ -440,6 +446,7 @@ object ScientificCalculator {
         return sum
     }
 
+    // Asymptote tolerance for tan(x) so values near odd multiples of π/2 fail instead of spiking.
     private fun tan(x: BigDecimal): BigDecimal {
         val s = sin(x)
         val c = cos(x)
@@ -456,6 +463,7 @@ object ScientificCalculator {
         return r
     }
 
+    // Delegates inverse trig to IEEE 754 Double; precision is limited to Double (~15–17 digits).
     private fun inverseTrig(x: BigDecimal, fn: (Double) -> Double): BigDecimal {
         val value = x.toDouble()
         if (!value.isFinite() || value < -1.0 || value > 1.0) {

@@ -455,6 +455,8 @@ fun TipsScreen(
     }
 }
 
+// Retains removed charge rows until their exit animation becomes idle; activeById gates
+// callbacks so exiting rows cannot mutate ViewModel state.
 private data class AnimatedChargeEntry(
     val charge: ExtraChargeUi,
     val visibility: MutableTransitionState<Boolean>

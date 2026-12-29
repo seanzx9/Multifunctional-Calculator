@@ -30,6 +30,10 @@ data class StocksUiState(
     }
 }
 
+/**
+ * State holder for the price and percentage change calculator using cent-shifting currency
+ * inputs and [SavedStateHandle] persistence.
+ */
 class StocksViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val localeProvider: () -> Locale = { Locale.getDefault() }

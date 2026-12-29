@@ -4,9 +4,9 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 /**
- * Pure, Context-free number and expression formatter that inserts locale-aware grouping
- * separators (and optional zero-width break opportunities before binary operators) while
- * producing exact monotonic offset maps for Compose OutputTransformation/formatting.
+ * Inserts locale grouping separators into integer runs of 4+ digits (skipping fractional digits
+ * and scientific-notation exponents) and optionally inserts zero-width spaces (`\u200B`) before
+ * binary operators so multi-line expressions wrap between tokens rather than mid-number.
  */
 object NumberFormatter {
     private val BINARY_OPERATORS = setOf('+', '-', '\u00D7', '\u00F7', '%', '^')

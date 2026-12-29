@@ -6,11 +6,11 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * Pure, BigDecimal-backed ATM-style cent-shifting currency input parser and formatter.
- * Keeps cent precision exact and never crashes on empty, non-USD, or oversized inputs.
+ * ATM-style cent-shifting currency parser and formatter backed by `BigDecimal`.
+ * Strips non-digits and wraps values within `0..MAX_CENTS` ($0.00–$99,999.99).
  */
 object CurrencyInputParser {
-    private const val MAX_CENTS: Long = 9_999_999L // $99,999.99 (matches legacy % 100000 wrap cap)
+    private const val MAX_CENTS: Long = 9_999_999L // $99,999.99 wrap cap (modulo 10,000,000 cents)
     private val ONE_HUNDRED = BigDecimal.valueOf(100)
 
     /**

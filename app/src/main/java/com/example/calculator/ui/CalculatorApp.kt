@@ -53,6 +53,10 @@ enum class CalculatorTab(
     CONVERT(R.string.convert, R.drawable.measurement)
 }
 
+/**
+ * Top-level app shell with 5 bottom-navigation destinations. Lazy-mounts each tab on first visit
+ * and sends system back presses from other tabs back to [CalculatorTab.BASIC] before exiting.
+ */
 @Composable
 fun CalculatorApp(
     container: AppContainer,

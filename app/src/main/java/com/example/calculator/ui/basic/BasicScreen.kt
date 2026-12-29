@@ -177,6 +177,7 @@ fun BasicScreen(
 
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
+    // Switch to side-by-side display + keypad on short landscape screens (e.g. phones).
     val isCompactLandscape = with(density) {
         val widthDp = containerSize.width.toDp()
         val heightDp = containerSize.height.toDp()
@@ -541,6 +542,8 @@ private fun CalculatorDisplayPanel(
                                 }
                         )
                     } else {
+                        // Suppress the soft keyboard so input comes only from the calculator keypad
+                        // while preserving native cursor placement, selection, and copy handles.
                         InterceptPlatformTextInput(
                             interceptor = { _, _ -> awaitCancellation() }
                         ) {
@@ -688,6 +691,8 @@ private fun KeypadButton(
     }
 
     val context = LocalContext.current
+    // Fire haptics on touch-down for lower perceived latency; guard against double-firing in
+    // onClick while still vibrating for accessibility-triggered clicks.
     val downGuard = remember { object { var fired = false } }
     val triggerHaptic = {
         when (key.haptic) {

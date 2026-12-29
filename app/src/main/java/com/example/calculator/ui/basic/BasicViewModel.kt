@@ -36,6 +36,11 @@ data class BasicUiState(
         get() = selectionEnd
 }
 
+/**
+ * State holder for the scientific calculator screen. Persists expression, selection, and mode
+ * flags in [SavedStateHandle], evaluates live previews and `=` off the main thread on
+ * [computationDispatcher], and cancels superseded jobs to avoid stale display updates.
+ */
 class BasicViewModel(
     private val historyRepository: HistoryRepository,
     private val savedStateHandle: SavedStateHandle,
