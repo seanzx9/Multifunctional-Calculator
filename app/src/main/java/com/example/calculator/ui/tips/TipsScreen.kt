@@ -26,6 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -53,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -651,19 +655,31 @@ private fun ExtraChargeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        val labelState = rememberTextFieldState(charge.label)
+        val currentLabel by rememberUpdatedState(charge.label)
+        val currentOnLabelChanged by rememberUpdatedState(onLabelChanged)
+        LaunchedEffect(charge.label) {
+            if (labelState.text.toString() != charge.label) {
+                labelState.setTextAndPlaceCursorAtEnd(charge.label)
+            }
+        }
+        LaunchedEffect(labelState) {
+            snapshotFlow { labelState.text.toString() }.collect { next ->
+                if (next != currentLabel) currentOnLabelChanged(next)
+            }
+        }
         BasicTextField(
-            value = charge.label,
-            onValueChange = onLabelChanged,
-            singleLine = true,
+            state = labelState,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = textColor,
                 fontWeight = FontWeight.Medium
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            decorationBox = { innerTextField ->
+            decorator = { innerTextField ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (charge.label.isEmpty()) {
+                    if (labelState.text.isEmpty()) {
                         Text(
                             text = stringResource(R.string.charge_label),
                             style = MaterialTheme.typography.bodyLarge,
@@ -741,19 +757,51 @@ private fun ExtraChargeRow(
             ) {
                 if (isAmount) {
                     val lockAmountCursor = charge.amountCents == 0L
-                    BasicTextField(
-                        value = amountFieldState.valueFor(
+                    val amountState = rememberTextFieldState(charge.amountText)
+                    val currentAmountText by rememberUpdatedState(charge.amountText)
+                    val currentOnValueChanged by rememberUpdatedState(onValueChanged)
+                    val currentLockAmount by rememberUpdatedState(lockAmountCursor)
+                    LaunchedEffect(charge.amountText, lockAmountCursor) {
+                        val target = amountFieldState.valueFor(
                             text = charge.amountText,
                             lockCursorToEnd = lockAmountCursor
-                        ),
-                        onValueChange = { updated ->
-                            amountFieldState.onValueChange(
-                                currentText = charge.amountText,
-                                updated = updated,
-                                lockCursorToEnd = lockAmountCursor
-                            )?.let(onValueChanged)
-                        },
-                        singleLine = true,
+                        )
+                        if (amountState.text.toString() != target.text ||
+                            amountState.selection != target.selection
+                        ) {
+                            amountState.edit {
+                                if (asCharSequence().toString() != target.text) {
+                                    replace(0, length, target.text)
+                                }
+                                selection = target.selection
+                            }
+                        }
+                    }
+                    LaunchedEffect(amountState) {
+                        snapshotFlow {
+                            amountState.text.toString() to amountState.selection
+                        }.collect { (t, sel) ->
+                            val newText = amountFieldState.onValueChange(
+                                currentText = currentAmountText,
+                                updated = TextFieldValue(text = t, selection = sel),
+                                lockCursorToEnd = currentLockAmount
+                            )
+                            if (newText != null) {
+                                currentOnValueChanged(newText)
+                            } else {
+                                val clamped = amountFieldState.valueFor(
+                                    text = currentAmountText,
+                                    lockCursorToEnd = currentLockAmount
+                                ).selection
+                                if (amountState.selection != clamped) {
+                                    amountState.edit { selection = clamped }
+                                }
+                            }
+                        }
+                    }
+                    BasicTextField(
+                        state = amountState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = textColor,
                             textAlign = TextAlign.End,
@@ -764,14 +812,26 @@ private fun ExtraChargeRow(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Done
                         ),
-                        keyboardActions = KeyboardActions(onDone = { onDone() }),
+                        onKeyboardAction = { onDone() },
                         modifier = Modifier.weight(1f)
                     )
                 } else {
+                    val percentState = rememberTextFieldState(charge.percentText)
+                    val currentPercentText by rememberUpdatedState(charge.percentText)
+                    val currentOnValueChanged by rememberUpdatedState(onValueChanged)
+                    LaunchedEffect(charge.percentText) {
+                        if (percentState.text.toString() != charge.percentText) {
+                            percentState.setTextAndPlaceCursorAtEnd(charge.percentText)
+                        }
+                    }
+                    LaunchedEffect(percentState) {
+                        snapshotFlow { percentState.text.toString() }.collect { next ->
+                            if (next != currentPercentText) currentOnValueChanged(next)
+                        }
+                    }
                     BasicTextField(
-                        value = charge.percentText,
-                        onValueChange = onValueChanged,
-                        singleLine = true,
+                        state = percentState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = textColor,
                             textAlign = TextAlign.End,
@@ -782,13 +842,13 @@ private fun ExtraChargeRow(
                             keyboardType = KeyboardType.Decimal,
                             imeAction = ImeAction.Done
                         ),
-                        keyboardActions = KeyboardActions(onDone = { onDone() }),
-                        decorationBox = { innerTextField ->
+                        onKeyboardAction = { onDone() },
+                        decorator = { innerTextField ->
                             Box(
                                 modifier = Modifier.fillMaxWidth(),
                                 contentAlignment = Alignment.CenterEnd
                             ) {
-                                if (charge.percentText.isEmpty()) {
+                                if (percentState.text.isEmpty()) {
                                     Text(
                                         text = "0",
                                         style = MaterialTheme.typography.bodyLarge,

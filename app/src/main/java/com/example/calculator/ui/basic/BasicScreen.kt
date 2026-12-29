@@ -23,6 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -30,15 +33,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -49,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,7 +66,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -71,7 +76,7 @@ import com.example.calculator.R
 import com.example.calculator.data.HistoryEntry
 import com.example.calculator.domain.basic.ExpressionEditor.TokenType
 import com.example.calculator.domain.common.NumberFormatter
-import com.example.calculator.ui.common.GroupingVisualTransformation
+import com.example.calculator.ui.common.GroupingOutputTransformation
 import com.example.calculator.ui.common.PlatformFeedback
 import com.example.calculator.ui.theme.CalculatorTheme
 import kotlinx.coroutines.awaitCancellation
@@ -243,7 +248,10 @@ fun BasicScreen(
     }
 
     if (state.isHistorySheetVisible) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+        )
         ModalBottomSheet(
             onDismissRequest = onDismissHistory,
             sheetState = sheetState
@@ -268,7 +276,7 @@ private fun rememberKeypadRows(
     onOpenHistory: () -> Unit,
     onClearHistory: () -> Unit
 ): List<List<CalcKey>> {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val currentOnTokenPressed by rememberUpdatedState(onTokenPressed)
     val currentOnDeletePressed by rememberUpdatedState(onDeletePressed)
     val currentOnClearPressed by rememberUpdatedState(onClearPressed)
@@ -277,8 +285,8 @@ private fun rememberKeypadRows(
     val currentOnOpenHistory by rememberUpdatedState(onOpenHistory)
     val currentOnClearHistory by rememberUpdatedState(onClearHistory)
 
-    return remember(isSecondMode, context) {
-        val res = context.resources
+    return remember(isSecondMode, resources) {
+        val res = resources
         fun key(
             labelRes: Int,
             a11yRes: Int,
@@ -425,8 +433,8 @@ private fun CalculatorDisplayPanel(
     modifier: Modifier = Modifier
 ) {
     val locale = remember { Locale.getDefault() }
-    val visualTransformation = remember(locale) {
-        GroupingVisualTransformation(locale = locale, insertOperatorBreaks = true)
+    val outputTransformation = remember(locale) {
+        GroupingOutputTransformation(locale = locale, insertOperatorBreaks = true)
     }
     val formattedLength = remember(expression, locale) {
         NumberFormatter.formatExpression(expression, locale).length
@@ -536,19 +544,37 @@ private fun CalculatorDisplayPanel(
                         InterceptPlatformTextInput(
                             interceptor = { _, _ -> awaitCancellation() }
                         ) {
-                            BasicTextField(
-                                value = TextFieldValue(
-                                    text = expression,
-                                    selection = TextRange(safeStart, safeEnd)
-                                ),
-                                onValueChange = { updated ->
-                                    if (updated.text == expression) {
-                                        onSelectionChanged(
-                                            updated.selection.start,
-                                            updated.selection.end
-                                        )
+                            val textFieldState = remember {
+                                TextFieldState(
+                                    initialText = expression,
+                                    initialSelection = TextRange(safeStart, safeEnd)
+                                )
+                            }
+                            val currentExpression by rememberUpdatedState(expression)
+                            val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
+                            LaunchedEffect(expression, safeStart, safeEnd) {
+                                val desiredSelection = TextRange(safeStart, safeEnd)
+                                if (textFieldState.text.toString() != expression ||
+                                    textFieldState.selection != desiredSelection
+                                ) {
+                                    textFieldState.edit {
+                                        if (asCharSequence().toString() != expression) {
+                                            replace(0, length, expression)
+                                        }
+                                        selection = desiredSelection
                                     }
-                                },
+                                }
+                            }
+                            LaunchedEffect(textFieldState) {
+                                snapshotFlow { textFieldState.selection }.collect { sel ->
+                                    if (textFieldState.text.toString() == currentExpression) {
+                                        currentOnSelectionChanged(sel.start, sel.end)
+                                    }
+                                }
+                            }
+                            BasicTextField(
+                                state = textFieldState,
+                                inputTransformation = InputTransformation { revertAllChanges() },
                                 textStyle = TextStyle(
                                     fontSize = fontSize,
                                     lineHeight = lineHeight,
@@ -557,10 +583,9 @@ private fun CalculatorDisplayPanel(
                                     lineBreak = LineBreak.Simple,
                                     color = displayColor
                                 ),
-                                visualTransformation = visualTransformation,
+                                outputTransformation = outputTransformation,
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                singleLine = false,
-                                maxLines = Int.MAX_VALUE,
+                                lineLimits = TextFieldLineLimits.MultiLine(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .semantics {

@@ -19,8 +19,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
@@ -39,10 +41,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,7 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.calculator.R
 import com.example.calculator.domain.convert.UnitDomainConverter.Category
 import com.example.calculator.domain.convert.UnitDomainConverter.UnitSpec
-import com.example.calculator.ui.common.GroupingVisualTransformation
+import com.example.calculator.ui.common.GroupingOutputTransformation
 import com.example.calculator.ui.common.PlatformFeedback
 import com.example.calculator.ui.common.SubtleClearIconButton
 import com.example.calculator.ui.theme.CalculatorTheme
@@ -268,7 +273,7 @@ private fun ConversionInputSection(
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val locale = remember { Locale.getDefault() }
-    val groupingTransformation = remember(locale) { GroupingVisualTransformation(locale) }
+    val groupingTransformation = remember(locale) { GroupingOutputTransformation(locale) }
     val valueContentDescription = stringResource(R.string.a11y_value_in_unit, selectedUnit.displayName)
     val copyDescription = stringResource(R.string.a11y_copy_unit_value, selectedUnit.displayName)
     val clearDescription = stringResource(R.string.a11y_clear_value)
@@ -317,10 +322,22 @@ private fun ConversionInputSection(
                 }
             }
 
+            val valueState = rememberTextFieldState(value)
+            val currentValue by rememberUpdatedState(value)
+            val currentOnValueChange by rememberUpdatedState(onValueChange)
+            LaunchedEffect(value) {
+                if (valueState.text.toString() != value) {
+                    valueState.setTextAndPlaceCursorAtEnd(value)
+                }
+            }
+            LaunchedEffect(valueState) {
+                snapshotFlow { valueState.text.toString() }.collect { next ->
+                    if (next != currentValue) currentOnValueChange(next)
+                }
+            }
             OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
+                state = valueState,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 shape = RoundedCornerShape(14.dp),
                 textStyle = if (value.length > 15) {
                     MaterialTheme.typography.headlineSmall.copy(
@@ -333,7 +350,7 @@ private fun ConversionInputSection(
                         fontWeight = FontWeight.SemiBold
                     )
                 },
-                visualTransformation = groupingTransformation,
+                outputTransformation = groupingTransformation,
                 trailingIcon = if (value.isNotEmpty()) {
                     {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -364,7 +381,7 @@ private fun ConversionInputSection(
                     keyboardType = KeyboardType.Decimal,
                     imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(onDone = { onDone() }),
+                onKeyboardAction = { onDone() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics {

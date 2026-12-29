@@ -17,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,8 +28,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,13 +47,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.calculator.R
 import com.example.calculator.domain.stocks.StockDomainCalculator.Direction
-import com.example.calculator.ui.common.GroupingVisualTransformation
+import com.example.calculator.ui.common.GroupingOutputTransformation
 import com.example.calculator.ui.common.PlatformFeedback
 import com.example.calculator.ui.common.SectionTransitions
 import com.example.calculator.ui.common.SubtleClearIconButton
@@ -93,7 +99,7 @@ fun StocksScreen(
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val locale = remember { Locale.getDefault() }
-    val quantityTransformation = remember(locale) { GroupingVisualTransformation(locale) }
+    val quantityTransformation = remember(locale) { GroupingOutputTransformation(locale) }
     val quantityFieldState = rememberFormattedNumberFieldState(state.quantityText)
     val originalFieldState = rememberFormattedNumberFieldState(state.originalText)
     val newFieldState = rememberFormattedNumberFieldState(state.newText)
@@ -213,26 +219,58 @@ fun StocksScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             val lockQtyCursor = state.quantity == 0L
-            OutlinedTextField(
-                value = quantityFieldState.valueFor(
+            val quantityState = rememberTextFieldState(state.quantityText)
+            val currentQuantityText by rememberUpdatedState(state.quantityText)
+            val currentOnQuantityChanged by rememberUpdatedState(onQuantityChanged)
+            val currentLockQty by rememberUpdatedState(lockQtyCursor)
+            LaunchedEffect(state.quantityText, lockQtyCursor) {
+                val target = quantityFieldState.valueFor(
                     text = state.quantityText,
                     lockCursorToEnd = lockQtyCursor
-                ),
-                onValueChange = { updated ->
-                    quantityFieldState.onValueChange(
-                        currentText = state.quantityText,
-                        updated = updated,
-                        lockCursorToEnd = lockQtyCursor
-                    )?.let(onQuantityChanged)
-                },
+                )
+                if (quantityState.text.toString() != target.text ||
+                    quantityState.selection != target.selection
+                ) {
+                    quantityState.edit {
+                        if (asCharSequence().toString() != target.text) {
+                            replace(0, length, target.text)
+                        }
+                        selection = target.selection
+                    }
+                }
+            }
+            LaunchedEffect(quantityState) {
+                snapshotFlow {
+                    quantityState.text.toString() to quantityState.selection
+                }.collect { (t, sel) ->
+                    val newText = quantityFieldState.onValueChange(
+                        currentText = currentQuantityText,
+                        updated = TextFieldValue(text = t, selection = sel),
+                        lockCursorToEnd = currentLockQty
+                    )
+                    if (newText != null) {
+                        currentOnQuantityChanged(newText)
+                    } else {
+                        val clamped = quantityFieldState.valueFor(
+                            text = currentQuantityText,
+                            lockCursorToEnd = currentLockQty
+                        ).selection
+                        if (quantityState.selection != clamped) {
+                            quantityState.edit { selection = clamped }
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(
+                state = quantityState,
                 label = { Text(stringResource(R.string.quantity)) },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 shape = RoundedCornerShape(16.dp),
                 textStyle = MaterialTheme.typography.headlineSmall.copy(
                     textAlign = TextAlign.End,
                     fontWeight = FontWeight.SemiBold
                 ),
-                visualTransformation = quantityTransformation,
+                outputTransformation = quantityTransformation,
                 trailingIcon = if (state.quantity != 0L) {
                     {
                         SubtleClearIconButton(

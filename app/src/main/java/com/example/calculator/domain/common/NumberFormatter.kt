@@ -6,7 +6,7 @@ import java.util.Locale
 /**
  * Pure, Context-free number and expression formatter that inserts locale-aware grouping
  * separators (and optional zero-width break opportunities before binary operators) while
- * producing exact monotonic offset maps for Compose VisualTransformation.
+ * producing exact monotonic offset maps for Compose OutputTransformation/formatting.
  */
 object NumberFormatter {
     private val BINARY_OPERATORS = setOf('+', '-', '\u00D7', '\u00F7', '%', '^')
@@ -66,7 +66,7 @@ object NumberFormatter {
                 }
                 i = end
             } else {
-                if (insertOperatorBreaks && i > 0 && ch in BINARY_OPERATORS && raw[i - 1] in BREAK_AFTER_CHARS) {
+                if (insertOperatorBreaks && shouldInsertBreakBefore(raw, i)) {
                     sb.append('\u200B')
                     transformedToRaw.add(i)
                 }
@@ -87,7 +87,10 @@ object NumberFormatter {
         )
     }
 
-    private fun isFractionalOrExponent(raw: String, digitRunStart: Int): Boolean {
+    internal fun shouldInsertBreakBefore(raw: String, index: Int): Boolean =
+        index > 0 && raw[index] in BINARY_OPERATORS && raw[index - 1] in BREAK_AFTER_CHARS
+
+    internal fun isFractionalOrExponent(raw: String, digitRunStart: Int): Boolean {
         if (digitRunStart == 0) return false
         if (raw[digitRunStart - 1] == '.') return true
         var back = digitRunStart - 1

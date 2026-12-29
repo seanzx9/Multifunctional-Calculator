@@ -1,44 +1,54 @@
 package com.example.calculator.ui.common
 
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.insert
 import com.example.calculator.domain.common.NumberFormatter
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 /**
  * Formats integer runs with locale grouping separators (and optional zero-width operator
  * line-break hints) while keeping the underlying editable text canonical.
  */
-class GroupingVisualTransformation(
+class GroupingOutputTransformation(
     private val locale: Locale = Locale.getDefault(),
     private val insertOperatorBreaks: Boolean = false
-) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val raw = text.text
-        val mapped = NumberFormatter.formatExpressionWithMapping(
-            raw = raw,
-            locale = locale,
-            insertOperatorBreaks = insertOperatorBreaks
-        )
-        val rawToTransformed = mapped.rawToTransformed
-        val transformedToRaw = mapped.transformedToRaw
-        val transformedMax = mapped.text.length
-        val rawMax = raw.length
+) : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        val raw = asCharSequence().toString()
+        if (raw.isEmpty()) return
 
-        val offsetMapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int {
-                val safeOffset = offset.coerceIn(0, rawMax)
-                return rawToTransformed[safeOffset].coerceIn(0, transformedMax)
-            }
-
-            override fun transformedToOriginal(offset: Int): Int {
-                val safeOffset = offset.coerceIn(0, transformedMax)
-                return transformedToRaw[safeOffset].coerceIn(0, rawMax)
+        val groupSep = DecimalFormatSymbols.getInstance(locale).groupingSeparator.toString()
+        var inserted = 0
+        var i = 0
+        while (i < raw.length) {
+            val ch = raw[i]
+            if (ch in '0'..'9') {
+                val start = i
+                var end = i
+                while (end < raw.length && raw[end] in '0'..'9') {
+                    end++
+                }
+                val shouldGroup = (end - start >= 4) &&
+                    !NumberFormatter.isFractionalOrExponent(raw, start)
+                if (shouldGroup) {
+                    for (j in start until end) {
+                        val remaining = end - 1 - j
+                        if (remaining > 0 && remaining % 3 == 0) {
+                            insert(j + 1 + inserted, groupSep)
+                            inserted++
+                        }
+                    }
+                }
+                i = end
+            } else {
+                if (insertOperatorBreaks && NumberFormatter.shouldInsertBreakBefore(raw, i)) {
+                    insert(i + inserted, "\u200B")
+                    inserted++
+                }
+                i++
             }
         }
-
-        return TransformedText(AnnotatedString(mapped.text), offsetMapping)
     }
 }
