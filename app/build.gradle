@@ -3,6 +3,27 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+def hasKeystoreProperties = keystorePropertiesFile.isFile()
+File releaseStoreFile = null
+if (hasKeystoreProperties) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+    def requiredKeys = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']
+    def missingKeys = requiredKeys.findAll { !keystoreProperties.getProperty(it)?.trim() }
+    if (!missingKeys.isEmpty()) {
+        throw new GradleException(
+            "keystore.properties is missing required keys: ${missingKeys.join(', ')}"
+        )
+    }
+    releaseStoreFile = rootProject.file(keystoreProperties.getProperty('storeFile').trim())
+    if (!releaseStoreFile.isFile()) {
+        throw new GradleException(
+            "Keystore file not found at: ${releaseStoreFile.absolutePath}"
+        )
+    }
+}
+
 android {
     namespace = 'com.example.calculator'
     compileSdk {
@@ -21,8 +42,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasKeystoreProperties) {
+            release {
+                storeFile = releaseStoreFile
+                storePassword = keystoreProperties.getProperty('storePassword').trim()
+                keyAlias = keystoreProperties.getProperty('keyAlias').trim()
+                keyPassword = keystoreProperties.getProperty('keyPassword').trim()
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasKeystoreProperties) {
+                signingConfig = signingConfigs.getByName('release')
+            }
             minifyEnabled = true
             shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
